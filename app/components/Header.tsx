@@ -1,4 +1,4 @@
-import {Suspense, useEffect, useState} from 'react';
+import {Suspense, useEffect, useId, useRef, useState} from 'react';
 import {Await, NavLink, useAsyncValue, useLocation, useRouteLoaderData} from 'react-router';
 import type {RootLoader} from '~/root';
 import {DotLottieReact} from '@lottiefiles/dotlottie-react';
@@ -9,6 +9,7 @@ import {
 } from '@shopify/hydrogen';
 import type {HeaderQuery, CartApiQueryFragment} from 'storefrontapi.generated';
 import {useAside} from '~/components/Aside';
+import {getShopNavLinks, getShopUrl, type ShopNavLink} from '~/lib/collections';
 
 interface HeaderProps {
   header: HeaderQuery;
@@ -53,7 +54,9 @@ export function Header({
   cart,
   publicStoreDomain,
 }: HeaderProps) {
-  const {shop, menu} = header;
+  const {shop, menu, collections} = header;
+  const [shopMenuOpen, setShopMenuOpen] = useState(false);
+  const shopDomains = {publicStoreDomain, primaryDomainUrl: shop.primaryDomain.url};
   const location = useLocation();
   const rootData = useRouteLoaderData<RootLoader>('root');
   const typefaceUrl = rootData?.typefaceUrl ?? null;
@@ -87,7 +90,9 @@ export function Header({
 
   const headerClass = [
     'header',
-    (isHome || isGalleryIndex) && headerState === 'top' ? 'header--transparent' : 'header--solid',
+    (isHome || isGalleryIndex) && headerState === 'top' && !shopMenuOpen
+      ? 'header--transparent'
+      : 'header--solid',
   ]
     .filter(Boolean)
     .join(' ');
@@ -96,6 +101,12 @@ export function Header({
     <header className={headerClass}>
       <div className="header__left">
         <MenuToggle />
+        <ShopMenu
+          url={getShopUrl(menu, shopDomains)}
+          links={getShopNavLinks(menu, collections?.nodes, shopDomains)}
+          open={shopMenuOpen}
+          onOpenChange={setShopMenuOpen}
+        />
       </div>
       <div className="header__center">
         <NavLink prefetch="intent" to="/" end aria-label={shop.name}>
@@ -145,6 +156,155 @@ export function AnnouncementBar() {
         {items}
         {items}
         {items}
+      </div>
+    </div>
+  );
+}
+
+/** True on devices with a real hover pointer (mouse / trackpad), false on touch screens. */
+function canHover() {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  );
+}
+
+/**
+ * SHOP link with a dropdown of collections.
+ * - Mouse: hover opens it; clicking SHOP goes straight to the shop page.
+ * - Touch: the first tap opens it (tap SHOP again or outside to close);
+ *   "All products" and the collections inside navigate.
+ * - Keyboard: focusing SHOP opens it; Escape closes it.
+ */
+function ShopMenu({
+  url,
+  links,
+  open,
+  onOpenChange,
+}: {
+  url: string;
+  /** Ordered links under SHOP — from the main menu's "Shop" item (see app/lib/collections.ts). */
+  links: ShopNavLink[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const location = useLocation();
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  const cancelClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  };
+  const show = () => {
+    cancelClose();
+    onOpenChange(true);
+  };
+  const hideSoon = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => onOpenChange(false), 150);
+  };
+
+  // Close after navigating, and clean up any pending timer
+  useEffect(() => {
+    onOpenChange(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+  useEffect(() => cancelClose, []);
+
+  // Touch: a tap anywhere outside closes the open dropdown
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) onOpenChange(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open, onOpenChange]);
+
+  if (!links.length) {
+    return (
+      <NavLink to={url} prefetch="intent" className="header__text-btn">
+        Shop
+      </NavLink>
+    );
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      role="presentation"
+      className={`header__shop${open ? ' header__shop--open' : ''}`}
+      // Pointer events (not mouse events) so the emulated "mouse enter" a phone
+      // fires on tap doesn't open the menu just before the tap's click.
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') show();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') hideSoon();
+      }}
+      // Only keyboard focus opens it; a tap also focuses the link but must go via onClick.
+      onFocus={(event) => {
+        if ((event.target as HTMLElement).matches(':focus-visible')) show();
+      }}
+      onBlur={(event) => {
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) hideSoon();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          onOpenChange(false);
+          rootRef.current?.querySelector<HTMLElement>('.header__text-btn')?.focus();
+        }
+      }}
+    >
+      <NavLink
+        to={url}
+        prefetch="intent"
+        className="header__text-btn"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={(event) => {
+          // Touch screens: tap to open/close instead of navigating
+          if (!canHover()) {
+            event.preventDefault();
+            cancelClose();
+            onOpenChange(!open);
+          }
+        }}
+      >
+        Shop
+      </NavLink>
+      <div id={menuId} className="header__shop-menu">
+        <ul className="header__shop-list">
+          <li className="header__shop-item header__shop-item--all" style={{'--i': 0} as React.CSSProperties}>
+            <NavLink
+              to={url}
+              prefetch="intent"
+              className="header__shop-link"
+              end
+              onClick={() => onOpenChange(false)}
+            >
+              All products
+            </NavLink>
+          </li>
+          {links.map((link, index) => (
+            <li
+              key={link.id}
+              className="header__shop-item"
+              style={{'--i': index + 1} as React.CSSProperties}
+            >
+              <NavLink
+                to={link.to}
+                prefetch="intent"
+                className="header__shop-link"
+                onClick={() => onOpenChange(false)}
+              >
+                {link.title}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

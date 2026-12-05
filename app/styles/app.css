@@ -203,6 +203,130 @@ a {
   opacity: 0.6;
 }
 
+/* ─── SHOP dropdown (collections on hover) ──────────────────────── */
+/* Full header height so the pointer can move from SHOP into the panel without a gap */
+.header__left {
+  align-self: stretch;
+}
+
+.header__shop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+/* Compact card anchored under SHOP, lifted off the page with a soft shadow */
+.header__shop-menu {
+  position: absolute;
+  top: calc(100% - 6px);
+  left: -1rem;
+  min-width: 210px;
+  max-width: calc(100vw - 2 * var(--page-gutter));
+  background: var(--color-light);
+  color: var(--color-dark);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transform-origin: top left;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.3s var(--ease-out-expo), visibility 0s linear 0.3s;
+}
+
+.header__shop--open .header__shop-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity 0.2s ease, transform 0.3s var(--ease-out-expo), visibility 0s;
+}
+
+.header__shop-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem 0;
+}
+
+/* Items drift in one after another */
+.header__shop-item {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.header__shop--open .header__shop-item {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.3s ease, transform 0.35s var(--ease-out-expo);
+  transition-delay: calc(0.04s + var(--i, 0) * 0.03s);
+}
+
+/* "All products": black header row, separated from the collections */
+.header__shop-item--all {
+  margin-bottom: 0.3rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.header__shop-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.5rem 1rem;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-muted);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.header__shop-item--all .header__shop-link {
+  color: var(--color-dark);
+  font-weight: 500;
+}
+
+/* Mouse devices: slightly tighter rows (touch keeps comfortable tap targets) */
+@media (hover: hover) and (pointer: fine) {
+  .header__shop-link {
+    padding: 0.4rem 1rem;
+  }
+}
+
+/* Small arrow slides in on the hovered / current item */
+.header__shop-link::after {
+  content: '→';
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.2s ease, transform 0.25s var(--ease-out-expo);
+}
+
+.header__shop-link:hover,
+.header__shop-link:focus-visible,
+.header__shop-link.active {
+  color: var(--color-dark);
+  background-color: var(--color-surface);
+}
+
+.header__shop-link:hover::after,
+.header__shop-link:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header__shop-menu,
+  .header__shop--open .header__shop-menu,
+  .header__shop-item,
+  .header__shop--open .header__shop-item {
+    transition: none;
+    transform: none;
+  }
+}
+
 
 .header__right {
   justify-content: flex-end;
@@ -236,11 +360,17 @@ a {
   filter: invert(1);
 }
 
-/* Phones: keep the logo clear of MENU on the left and SEARCH / CART on the right */
+/* Phones: keep the logo clear of MENU / SHOP on the left and SEARCH / CART on the right */
 @media (max-width: 767px) {
   .header__typeface {
     height: auto;
-    max-width: 32vw;
+    max-width: 26vw;
+  }
+
+  .header__left,
+  .header__right {
+    gap: 0.85rem;
+    min-width: 0;
   }
 }
 
@@ -511,16 +641,6 @@ button.reset {
   pointer-events: none;
 }
 
-/* Ticker, directly below the transparent header */
-.hero__top {
-  position: absolute;
-  top: var(--header-height);
-  left: 0;
-  right: 0;
-  z-index: 2;
-  color: var(--color-light);
-}
-
 /* One bold, underlined SHOP centred at the bottom of the photo */
 .hero__shop {
   font-family: var(--font-display);
@@ -550,9 +670,15 @@ button.reset {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 var(--page-gutter) clamp(2rem, 6vh, 3.5rem);
+  padding: 0 var(--page-gutter) clamp(0.75rem, 2.5vh, 1.5rem);
   color: var(--color-light);
   text-align: center;
+}
+
+/* Ticker under the SHOP link: full-bleed across the bottom of the hero */
+.hero__content .announcement-bar {
+  align-self: stretch;
+  margin: clamp(1rem, 3vh, 1.75rem) calc(-1 * var(--page-gutter)) 0;
 }
 
 .hero__tag {

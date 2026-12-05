@@ -1,15 +1,13 @@
 import {Suspense} from 'react';
 import {Await, NavLink, useFetcher} from 'react-router';
 import type {FooterQuery, HeaderQuery} from 'storefrontapi.generated';
+import {getShopNavLinks} from '~/lib/collections';
 
 interface FooterProps {
   footer: Promise<FooterQuery | null>;
   header: HeaderQuery;
   publicStoreDomain: string;
 }
-
-/** Collection handles to leave out of the footer's Shop column (e.g. Shopify's default "Home page" collection). */
-const HIDDEN_FOOTER_COLLECTIONS = ['frontpage'];
 
 function MarqueeDivider() {
   const text = 'IF YOU SAW ME \u00B7 I WAS NEVER HERE \u00B7 ';
@@ -98,15 +96,17 @@ export function Footer({
                       All Collections
                     </NavLink>
                   </li>
-                  {footer?.collections.nodes
-                    .filter((collection) => !HIDDEN_FOOTER_COLLECTIONS.includes(collection.handle))
-                    .map((collection) => (
-                      <li key={collection.id}>
-                        <NavLink prefetch="intent" to={`/collections/${collection.handle}`}>
-                          {collection.title}
-                        </NavLink>
-                      </li>
-                    ))}
+                  {/* Same list and order as the header's SHOP dropdown */}
+                  {getShopNavLinks(header.menu, header.collections?.nodes, {
+                    publicStoreDomain,
+                    primaryDomainUrl: header.shop.primaryDomain.url,
+                  }).map((link) => (
+                    <li key={link.id}>
+                      <NavLink prefetch="intent" to={link.to}>
+                        {link.title}
+                      </NavLink>
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="footer__col">

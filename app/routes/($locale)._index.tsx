@@ -351,9 +351,6 @@ function HeroSection({
       ) : null}
 
       <div className="hero__overlay" />
-      <div className="hero__top">
-        <AnnouncementBar />
-      </div>
       <div className="hero__content">
         <Link
           to={`/collections/${collection.handle}`}
@@ -362,6 +359,8 @@ function HeroSection({
         >
           <ScrambleCta from="IF YOU SAW ME" to="SHOP" delay={1400} />
         </Link>
+        {/* "I WAS IN …" ticker, directly below SHOP */}
+        <AnnouncementBar />
       </div>
     </section>
   );
