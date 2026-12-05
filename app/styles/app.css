@@ -2176,6 +2176,23 @@ html[data-header-state="hidden"] .collection-controls {
   color: #b91c1c;
 }
 
+.enquire__privacy {
+  margin: -0.25rem 0 0;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.enquire__privacy a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.enquire__privacy a:hover {
+  color: var(--color-dark);
+}
+
 .enquire__success {
   animation: enquire-fade-up 0.6s var(--enquire-ease) both;
 }

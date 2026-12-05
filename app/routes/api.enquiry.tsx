@@ -9,6 +9,11 @@
  *      the customer and a link to the draft order.
  * The customer sees success if either step works; failures are logged.
  *
+ * Safeguards: the product is looked up in Shopify (it must exist, be tagged
+ * `enquire`, and own the submitted variant) and its title comes from Shopify,
+ * never the form; cross-site posts are rejected; one-line fields are stripped
+ * of line breaks; a honeypot field drops simple bots.
+ *
  * Environment variables (set in Oxygen / .env):
  *   RESEND_API_KEY        — Resend → API Keys (email step).
  *   ENQUIRY_FROM_EMAIL    — sender on a domain verified in Resend.
@@ -19,6 +24,7 @@
  *                           needs the `write_draft_orders` scope.
  */
 import {data} from 'react-router';
+import {isEnquireProduct} from '~/lib/enquire';
 import type {ActionFunctionArgs} from 'react-router';
 import {getAdminAccessToken} from '~/utils/shopify-admin.server';
 import {
@@ -36,6 +42,31 @@ const VARIANT_ID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
 
 const LIMITS = {name: 120, email: 200, phone: 40, message: 4000, product: 200};
 
+const ENQUIRY_PRODUCT_QUERY = `#graphql
+  query EnquiryProduct($handle: String!, $country: CountryCode, $language: LanguageCode)
+  @inContext(country: $country, language: $language) {
+    product(handle: $handle) {
+      id
+      handle
+      title
+      tags
+      variants(first: 100) {
+        nodes {
+          id
+          title
+        }
+      }
+    }
+  }
+` as const;
+
+type EnquiryProduct = {
+  handle: string;
+  title: string;
+  tags: string[];
+  variants: {nodes: Array<{id: string; title: string}>};
+};
+
 type EnquiryResult = {success: boolean; error?: string};
 type Env = Record<string, string | undefined>;
 
@@ -50,8 +81,30 @@ type Enquiry = {
   variantId: string;
 };
 
+/** Multi-line field (the message): trimmed and length-limited. */
 function field(formData: FormData, key: string, max: number) {
   return String(formData.get(key) ?? '').trim().slice(0, max);
+}
+
+/** One-line field: line breaks collapsed so they can't distort the email subject or headers. */
+function singleLine(formData: FormData, key: string, max: number) {
+  return String(formData.get(key) ?? '')
+    .replace(/[\r\n\t\u2028\u2029]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+/** True when the browser says this POST came from another website. */
+export function isCrossSiteRequest(request: Request): boolean {
+  if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return true;
+  const origin = request.headers.get('Origin');
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== new URL(request.url).host;
+  } catch {
+    return true;
+  }
 }
 
 function escapeHtml(value: string) {
@@ -68,6 +121,10 @@ export async function action({request, context}: ActionFunctionArgs) {
     return data<EnquiryResult>({success: false, error: 'Method not allowed'}, {status: 405});
   }
 
+  if (isCrossSiteRequest(request)) {
+    return data<EnquiryResult>({success: false, error: FALLBACK_ERROR}, {status: 403});
+  }
+
   const formData = await request.formData();
 
   // Honeypot: real visitors never see or fill this field. Pretend it worked.
@@ -75,14 +132,12 @@ export async function action({request, context}: ActionFunctionArgs) {
     return data<EnquiryResult>({success: true});
   }
 
-  const name = field(formData, 'name', LIMITS.name);
-  const email = field(formData, 'email', LIMITS.email).toLowerCase();
-  const phone = field(formData, 'phone', LIMITS.phone);
+  const name = singleLine(formData, 'name', LIMITS.name);
+  const email = singleLine(formData, 'email', LIMITS.email).toLowerCase();
+  const phone = singleLine(formData, 'phone', LIMITS.phone);
   const message = field(formData, 'message', LIMITS.message);
-  const productTitle = field(formData, 'productTitle', LIMITS.product);
-  const productHandle = field(formData, 'productHandle', LIMITS.product);
-  const variantTitle = field(formData, 'variantTitle', LIMITS.product);
-  const variantId = field(formData, 'variantId', LIMITS.product);
+  const productHandle = singleLine(formData, 'productHandle', LIMITS.product);
+  const variantId = singleLine(formData, 'variantId', LIMITS.product);
 
   if (!name || !email || !message) {
     return data<EnquiryResult>(
@@ -96,9 +151,42 @@ export async function action({request, context}: ActionFunctionArgs) {
       {status: 400},
     );
   }
-  if (!productTitle || !HANDLE_RE.test(productHandle)) {
+  if (!HANDLE_RE.test(productHandle) || (variantId && !VARIANT_ID_RE.test(variantId))) {
     return data<EnquiryResult>({success: false, error: FALLBACK_ERROR}, {status: 400});
   }
+
+  // Look the product up in Shopify rather than trusting the form: it must be
+  // published, tagged `enquire`, and own the submitted variant.
+  let product: EnquiryProduct | null = null;
+  try {
+    const result = (await (context as any).storefront.query(ENQUIRY_PRODUCT_QUERY, {
+      variables: {handle: productHandle},
+      cache: (context as any).storefront.CacheNone(),
+    })) as {product: EnquiryProduct | null};
+    product = result.product;
+  } catch (error) {
+    console.error('[enquiry] Product lookup failed', error);
+    return data<EnquiryResult>({success: false, error: FALLBACK_ERROR}, {status: 502});
+  }
+
+  if (!product || !isEnquireProduct(product.tags)) {
+    console.error('[enquiry] Rejected: not an enquire product', productHandle);
+    return data<EnquiryResult>({success: false, error: FALLBACK_ERROR}, {status: 400});
+  }
+
+  const variants = product.variants.nodes;
+  const variant = variantId
+    ? variants.find((v) => v.id === variantId)
+    : variants.length === 1
+      ? variants[0]
+      : undefined;
+  if (variantId && !variant) {
+    console.error('[enquiry] Rejected: variant does not belong to product', productHandle);
+    return data<EnquiryResult>({success: false, error: FALLBACK_ERROR}, {status: 400});
+  }
+
+  const variantTitle =
+    variant && variant.title !== 'Default Title' ? variant.title : '';
 
   const env = ((context as any).env ?? {}) as Env;
   const enquiry: Enquiry = {
@@ -106,10 +194,10 @@ export async function action({request, context}: ActionFunctionArgs) {
     email,
     phone,
     message,
-    productTitle,
-    productLabel: variantTitle ? `${productTitle} (${variantTitle})` : productTitle,
-    productUrl: `${new URL(request.url).origin}/products/${productHandle}`,
-    variantId: VARIANT_ID_RE.test(variantId) ? variantId : '',
+    productTitle: product.title,
+    productLabel: variantTitle ? `${product.title} (${variantTitle})` : product.title,
+    productUrl: `${new URL(request.url).origin}/products/${product.handle}`,
+    variantId: variant?.id ?? '',
   };
 
   // 1. Draft order first, so the email can link to it.

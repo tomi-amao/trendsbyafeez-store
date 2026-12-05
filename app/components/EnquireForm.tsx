@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from 'react';
-import {useFetcher} from 'react-router';
+import {Link, useFetcher} from 'react-router';
 
 type EnquiryResponse = {success: boolean; error?: string};
 
@@ -103,9 +103,8 @@ export function EnquireForm({
             </div>
           ) : (
             <fetcher.Form method="post" action="/api/enquiry" className="enquire__form">
-              <input type="hidden" name="productTitle" value={productTitle} />
+              {/* The server looks the product up from these; title and variant name come from Shopify */}
               <input type="hidden" name="productHandle" value={productHandle} />
-              {variant && <input type="hidden" name="variantTitle" value={variant} />}
               {variantId && <input type="hidden" name="variantId" value={variantId} />}
               {/* Honeypot — hidden from people, tempting to bots */}
               <div className="enquire__hp" aria-hidden="true">
@@ -199,6 +198,11 @@ export function EnquireForm({
                   </svg>
                 )}
               </button>
+
+              <p className="enquire__privacy enquire__field" style={fieldStyle(6)}>
+                We&apos;ll only use your details to reply to this enquiry. See our{' '}
+                <Link to="/policies/privacy-policy">Privacy Policy</Link>.
+              </p>
             </fetcher.Form>
           )}
         </div>
