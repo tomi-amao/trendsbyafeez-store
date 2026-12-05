@@ -203,9 +203,12 @@ a {
 
 /* Text nav buttons: MENU / SEARCH / STORIES / LOOKBOOK / STORES / CART */
 .header__text-btn {
+  display: inline-block;
   background: none;
   border: 0;
-  padding: 0;
+  /* ~36px tall hit area around 12px text; negative margins keep the layout unchanged */
+  padding: 12px 4px;
+  margin: -12px -4px;
   color: inherit;
   font: inherit;
   font-size: var(--text-xs);
@@ -390,6 +393,22 @@ a {
   .header__right {
     gap: 0.85rem;
     min-width: 0;
+  }
+}
+
+/* Small phones (320–374px): slightly smaller nav text and logo so nothing collides */
+@media (max-width: 374px) {
+  .header__text-btn {
+    font-size: 11px;
+  }
+
+  .header__typeface {
+    max-width: 19vw;
+  }
+
+  .header__left,
+  .header__right {
+    gap: 0.6rem;
   }
 }
 
@@ -606,6 +625,8 @@ button.reset {
   width: 100vw;
   margin-left: calc((100% - 100vw) / 2);
   height: 100vh;
+  /* Visible height with browser toolbars showing (iOS Safari); 100vh above is the fallback */
+  height: 100svh;
   min-height: 600px;
   overflow: hidden;
   display: flex;
@@ -857,7 +878,7 @@ button.reset {
 
 @media (min-width: 768px) {
   .brand-values__grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 3rem;
   }
 }
@@ -897,13 +918,13 @@ button.reset {
 }
 
 .new-arrivals .products-grid {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--page-gutter);
 }
 
 @media (min-width: 768px) {
   .new-arrivals .products-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -982,7 +1003,7 @@ button.reset {
 
 @media (min-width: 768px) {
   .collection-showcase {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1108,14 +1129,14 @@ button.reset {
 /* ─── Products Grid ────────────────────────────────────────────── */
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   background: transparent;
 }
 
 @media (min-width: 768px) {
   .products-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
   }
 }
@@ -1315,10 +1336,26 @@ button.reset {
   gap: 0.75rem;
 }
 
+/* Cards size their info line to their own width (container queries) */
+.product-card-wrapper {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+/* Narrow cards (2-up on phones, carousels): price drops under the name */
+@container (max-width: 230px) {
+  .product-card__row {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+}
+
 .product-card__title {
   font-size: var(--text-sm);
   font-weight: 500;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   line-height: 1.35;
   letter-spacing: var(--tracking);
   text-transform: none;
@@ -2589,6 +2626,13 @@ html[data-header-state="hidden"] .collection-controls {
   padding: 1.5rem;
 }
 
+/* Scrolls sideways inside the modal if a chart has more columns than fit */
+.size-chart-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .size-chart-table {
   width: 100%;
   border-collapse: collapse;
@@ -2623,6 +2667,31 @@ html[data-header-state="hidden"] .collection-controls {
 
 .size-chart-table tr:last-child td {
   border-bottom: none;
+}
+
+@media (max-width: 480px) {
+  .size-chart-modal__body {
+    padding: 1rem;
+  }
+
+  .size-chart-table {
+    font-size: 0.75rem;
+  }
+
+  .size-chart-table th,
+  .size-chart-table td {
+    padding: 0.5rem 0.3rem;
+  }
+
+  .size-chart-table th {
+    letter-spacing: 0.04em;
+  }
+
+  /* Long labels ("Front Rise with Waistband") wrap instead of widening the table */
+  .size-chart-table td:first-child {
+    white-space: normal;
+    min-width: 6.5rem;
+  }
 }
 
 .size-chart-modal__note {
@@ -3436,7 +3505,23 @@ html[data-header-state="hidden"] .collection-controls {
 
 @media (min-width: 768px) {
   .footer__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .footer__brand {
+    grid-column: 1 / -1;
+    max-width: 420px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .footer__grid {
     grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+  }
+
+  .footer__brand {
+    grid-column: auto;
+    max-width: none;
   }
 }
 
@@ -3527,10 +3612,13 @@ html[data-header-state="hidden"] .collection-controls {
 }
 
 .footer__col li {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.15rem;
 }
 
 .footer__col a {
+  /* Taller tap area (~28px) with the same visual spacing */
+  display: inline-block;
+  padding: 0.35rem 0;
   font-size: 0.8rem;
   opacity: 0.7;
   transition: opacity 0.2s ease;
@@ -3560,6 +3648,8 @@ html[data-header-state="hidden"] .collection-controls {
 }
 
 .footer__bottom-links a {
+  display: inline-block;
+  padding: 0.5rem 0;
   font-size: 0.6rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -3657,13 +3747,13 @@ html[data-header-state="hidden"] .collection-controls {
 .collections-grid {
   display: grid;
   gap: 1px;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 2rem;
 }
 
 @media (min-width: 768px) {
   .collections-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -4662,16 +4752,16 @@ body:has(.gallery-page) > main {
 
 .gallery-explore__grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px;
 }
 
 @media (min-width: 768px) {
-  .gallery-explore__grid { grid-template-columns: repeat(3, 1fr); }
+  .gallery-explore__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1280px) {
-  .gallery-explore__grid { grid-template-columns: repeat(4, 1fr); }
+  .gallery-explore__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .gallery-explore__card {
@@ -4832,21 +4922,21 @@ body:has(.gallery-page) > main {
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: 320px;
   gap: 3px;
 }
 
 @media (max-width: 1279px) {
   .gallery-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-rows: 260px;
   }
 }
 
 @media (max-width: 1023px) {
   .gallery-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-rows: 220px;
   }
 }
@@ -5252,7 +5342,7 @@ body:has(.gallery-page) > main {
 /* ── Overflow — fallback grid for any extras beyond 5 ─────────────── */
 .incognito__overflow {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(0.5rem, 1.5vw, 1rem);
   margin-top: clamp(0.5rem, 2vw, 1rem);
 }
@@ -5263,7 +5353,7 @@ body:has(.gallery-page) > main {
 
 @media (min-width: 768px) {
   .incognito__overflow {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -5339,7 +5429,7 @@ body:has(.gallery-page) > main {
   }
   /* 3+ archives: featured first col span, then 2 across */
   .gallery-archives__grid:has(.gallery-archive-card:nth-child(n+3)) {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .gallery-archives__grid:has(.gallery-archive-card:nth-child(n+3)) .gallery-archive-card:first-child {
     grid-column: span 2;
@@ -5348,7 +5438,7 @@ body:has(.gallery-page) > main {
 
 @media (min-width: 1024px) {
   .gallery-archives__grid:has(.gallery-archive-card:nth-child(n+3)) {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .gallery-archives__grid:has(.gallery-archive-card:nth-child(n+3)) .gallery-archive-card:first-child {
     grid-column: span 2;
@@ -5454,7 +5544,7 @@ body:has(.gallery-page) > main {
   right: 0;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   padding: 3px;
   padding-bottom: 0;
@@ -6009,7 +6099,7 @@ body:has(.gallery-page) > main {
 }
 
 .contact-info__label {
-  font-size: 0.5rem;
+  font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.28em;
   text-transform: uppercase;
@@ -6328,6 +6418,16 @@ body:has(.gallery-page) > main {
   border-collapse: collapse;
   font-size: 0.78rem;
   margin: 1.5rem 0;
+}
+
+/* Phones: wide tables scroll sideways inside their own box */
+@media (max-width: 600px) {
+  .policy-page__content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 .policy-page__content th,
@@ -7283,3 +7383,14 @@ body:has(.gallery-page) > main {
   }
 }
 
+
+
+/* ─── Mobile: stop iOS zooming in when a form field is focused ─────
+   Safari zooms the page for any field with text under 16px. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='submit']):not([type='button']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
