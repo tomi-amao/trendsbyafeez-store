@@ -113,7 +113,7 @@ export function Header({
 
   return (
     <>
-      <AnnouncementBar />
+      <AnnouncementBar overMedia={isHome || isGalleryIndex} />
       <header className={headerClass}>
         <div className="header__left">
           <MobileMenuToggle />
@@ -145,7 +145,7 @@ export function Header({
   );
 }
 
-function AnnouncementBar() {
+function AnnouncementBar({overMedia}: {overMedia: boolean}) {
   const times = useTimezoneClocks();
 
   const items = TIMEZONES.map(([label], i) => (
@@ -155,7 +155,7 @@ function AnnouncementBar() {
           src="https://lottie.host/27cabdbf-b17b-424c-8b45-8ff884f5bf38/YVx4SYzltC.lottie"
           loop
           autoplay
-          style={{width: '18px', height: '18px', filter: 'grayscale(1) brightness(2)'}}
+          style={{width: '18px', height: '18px'}}
         />
       </span>
       <span className="announcement-bar__city">{label}</span>
@@ -165,7 +165,9 @@ function AnnouncementBar() {
   ));
 
   return (
-    <div className="announcement-bar">
+    <div
+      className={`announcement-bar ${overMedia ? 'announcement-bar--light' : 'announcement-bar--dark'}`}
+    >
       <div className="announcement-bar__track">
         {/* Duplicate for seamless loop */}
         {items}

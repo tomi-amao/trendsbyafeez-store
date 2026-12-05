@@ -4,11 +4,14 @@ import {Suspense, useEffect, useRef, useState} from 'react';
 import {Image} from '@shopify/hydrogen';
 import type {
   FeaturedCollectionFragment,
+  NewArrivalProductFragment,
+  NewArrivalsQuery,
   RecommendedProductsQuery,
 } from 'storefrontapi.generated';
 import {ProductItem} from '~/components/ProductItem';
 import {getAdminAccessToken, fetchAdminFiles, fetchAdminHeroMedia} from '~/utils/shopify-admin.server';
 import type {AdminHeroMedia} from '~/utils/shopify-admin.server';
+import {getHiddenProductTagsUpper, productHasHiddenTag} from '~/lib/hiddenTags';
 
 /**
  * Hero media config — set the filename (from Shopify Files) for each
@@ -29,6 +32,13 @@ import type {AdminHeroMedia} from '~/utils/shopify-admin.server';
  */
 const HERO_DESKTOP: {filename: string; position?: string} | null = { filename: 'HOMEPAGE_LANDSCAPE' };
 const HERO_MOBILE:  {filename: string; position?: string} | null = { filename: 'GDDUP' };
+
+/**
+ * Collection shown below the hero as the user scrolls down.
+ * Must match the collection's handle in Shopify admin (the last part of its URL).
+ */
+const NEW_ARRIVALS_HANDLE = 'new-arrivals';
+const NEW_ARRIVALS_LIMIT = 8;
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'TRENDSBYAFEEZ | Home'}];
@@ -104,7 +114,28 @@ function loadDeferredData({context}: Route.LoaderArgs) {
     }
   })();
 
-  return {recommendedProducts, brandImage};
+  const hiddenTagsUpper = getHiddenProductTagsUpper(env);
+
+  const newArrivals = context.storefront
+    .query(NEW_ARRIVALS_QUERY, {
+      variables: {handle: NEW_ARRIVALS_HANDLE, first: NEW_ARRIVALS_LIMIT},
+      cache: context.storefront.CacheShort(),
+    })
+    .then(({collection}: NewArrivalsQuery): NewArrivalsData => {
+      if (!collection) return null;
+      const products = collection.products.nodes.filter(
+        (product) => !productHasHiddenTag(product, hiddenTagsUpper),
+      );
+      return products.length
+        ? {handle: collection.handle, title: collection.title, products}
+        : null;
+    })
+    .catch((error: Error) => {
+      console.error(error);
+      return null;
+    });
+
+  return {recommendedProducts, brandImage, newArrivals};
 }
 
 /* ─── Glyph Scramble CTA ───────────────────────────────────────── */
@@ -184,6 +215,7 @@ export default function Homepage() {
         desktopPosition={HERO_DESKTOP?.position}
         mobilePosition={HERO_MOBILE?.position}
       />
+      <NewArrivals data={data.newArrivals} />
       {/* <FeaturedProducts products={data.recommendedProducts} /> */}
       {/* <CollectionShowcase collections={data.allCollections} /> */}
       {/* <BrandValues /> */}
@@ -321,6 +353,66 @@ function HeroSection({
           </Link>
         </div>
       </div>
+    </section>
+  );
+}
+
+/* ─── New Arrivals (grid below hero) ───────────────────────────── */
+type NewArrivalsData = {
+  handle: string;
+  title: string;
+  products: NewArrivalProductFragment[];
+} | null;
+
+function NewArrivals({data}: {data: Promise<NewArrivalsData>}) {
+  const sectionRef = useScrollReveal<HTMLElement>();
+
+  return (
+    <section
+      ref={sectionRef}
+      className="homepage-section new-arrivals reveal"
+      aria-label="New Arrivals"
+    >
+      <Suspense
+        fallback={
+          <div className="products-grid">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="product-card product-card--skeleton">
+                <div className="product-card__image" />
+              </div>
+            ))}
+          </div>
+        }
+      >
+        <Await resolve={data}>
+          {(resolved) =>
+            resolved ? (
+              <>
+                <div className="homepage-section__header">
+                  <h2 className="homepage-section__title">New Arrivals</h2>
+                  <Link
+                    to={`/collections/${resolved.handle}`}
+                    className="homepage-section__link"
+                    prefetch="intent"
+                  >
+                    View All
+                  </Link>
+                </div>
+                <div className="products-grid">
+                  {resolved.products.map((product) => (
+                    <ProductItem
+                      key={product.id}
+                      product={product}
+                      loading="lazy"
+                      showCollectionPreorderBadge
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null
+          }
+        </Await>
+      </Suspense>
     </section>
   );
 }
@@ -601,6 +693,61 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
     products(first: 8, sortKey: UPDATED_AT, reverse: true) {
       nodes {
         ...RecommendedProduct
+      }
+    }
+  }
+` as const;
+
+const NEW_ARRIVALS_QUERY = `#graphql
+  fragment NewArrivalMoney on MoneyV2 {
+    amount
+    currencyCode
+  }
+  fragment NewArrivalProduct on Product {
+    id
+    handle
+    title
+    tags
+    availableForSale
+    totalInventory
+    featuredImage {
+      id
+      altText
+      url
+      width
+      height
+    }
+    images(first: 2) {
+      nodes {
+        id
+        altText
+        url
+        width
+        height
+      }
+    }
+    priceRange {
+      minVariantPrice {
+        ...NewArrivalMoney
+      }
+      maxVariantPrice {
+        ...NewArrivalMoney
+      }
+    }
+  }
+  query NewArrivals(
+    $handle: String!
+    $first: Int!
+    $country: CountryCode
+    $language: LanguageCode
+  ) @inContext(country: $country, language: $language) {
+    collection(handle: $handle) {
+      handle
+      title
+      products(first: $first, sortKey: CREATED, reverse: true) {
+        nodes {
+          ...NewArrivalProduct
+        }
       }
     }
   }
