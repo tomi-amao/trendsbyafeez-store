@@ -1,5 +1,11 @@
 import {Suspense, useEffect, useId, useRef, useState} from 'react';
-import {Await, NavLink, useAsyncValue, useLocation, useRouteLoaderData} from 'react-router';
+import {
+  Await,
+  NavLink,
+  useAsyncValue,
+  useLocation,
+  useRouteLoaderData,
+} from 'react-router';
 import type {RootLoader} from '~/root';
 import {DotLottieReact} from '@lottiefiles/dotlottie-react';
 import {
@@ -56,7 +62,10 @@ export function Header({
 }: HeaderProps) {
   const {shop, menu, collections} = header;
   const [shopMenuOpen, setShopMenuOpen] = useState(false);
-  const shopDomains = {publicStoreDomain, primaryDomainUrl: shop.primaryDomain.url};
+  const shopDomains = {
+    publicStoreDomain,
+    primaryDomainUrl: shop.primaryDomain.url,
+  };
   const location = useLocation();
   const rootData = useRouteLoaderData<RootLoader>('root');
   const typefaceUrl = rootData?.typefaceUrl ?? null;
@@ -66,7 +75,9 @@ export function Header({
   // Also use transparent header on gallery index (full-screen video hero)
   const isGalleryIndex =
     location.pathname === '/pages/gallery' ||
-    Boolean(location.pathname.match(/^\/[a-z]{2}-[a-z]{2}\/pages\/gallery\/?$/i));
+    Boolean(
+      location.pathname.match(/^\/[a-z]{2}-[a-z]{2}\/pages\/gallery\/?$/i),
+    );
 
   // Transparent over the hero at the top of the page; solid white once scrolling
   const [headerState, setHeaderState] = useState<'top' | 'solid'>('top');
@@ -99,48 +110,54 @@ export function Header({
 
   return (
     <header className={headerClass}>
-      <div className="header__left">
-        <MenuToggle />
-        <ShopMenu
-          url={getShopUrl(menu, shopDomains)}
-          links={getShopNavLinks(menu, collections?.nodes, shopDomains)}
-          open={shopMenuOpen}
-          onOpenChange={setShopMenuOpen}
-        />
+      {/* "I WAS IN …" ticker, directly above the nav bar */}
+      <AnnouncementBar />
+      <div className="header__bar">
+        <div className="header__left">
+          <MenuToggle />
+          <ShopMenu
+            url={getShopUrl(menu, shopDomains)}
+            links={getShopNavLinks(menu, collections?.nodes, shopDomains)}
+            open={shopMenuOpen}
+            onOpenChange={setShopMenuOpen}
+          />
+        </div>
+        <div className="header__center">
+          <NavLink prefetch="intent" to="/" end aria-label={shop.name}>
+            {typefaceUrl ? (
+              <img
+                src={typefaceUrl}
+                alt={shop.name}
+                className="header__typeface"
+              />
+            ) : (
+              <span className="header__logo">{shop.name}</span>
+            )}
+          </NavLink>
+        </div>
+        <nav className="header__right" aria-label="Primary">
+          <SearchToggle />
+          <CartToggle cart={cart} />
+        </nav>
       </div>
-      <div className="header__center">
-        <NavLink prefetch="intent" to="/" end aria-label={shop.name}>
-          {typefaceUrl ? (
-            <img
-              src={typefaceUrl}
-              alt={shop.name}
-              className="header__typeface"
-            />
-          ) : (
-            <span className="header__logo">{shop.name}</span>
-          )}
-        </NavLink>
-      </div>
-      <nav className="header__right" aria-label="Primary">
-        <SearchToggle />
-        <CartToggle cart={cart} />
-      </nav>
     </header>
   );
 }
 
-/** Scrolling 'I WAS IN ...' ticker - rendered inside the landing page hero. */
-export function AnnouncementBar() {
+/** Scrolling 'I WAS IN ...' ticker - the top strip of the header, above the nav bar. */
+function AnnouncementBar() {
   const times = useTimezoneClocks();
 
   const items = TIMEZONES.map(([label], i) => (
-    <span className="announcement-bar__item" key={label} > I WAS IN
+    <span className="announcement-bar__item" key={label}>
+      {' '}
+      I WAS IN
       <span className="announcement-bar__globe" aria-hidden="true">
         <DotLottieReact
           src="https://lottie.host/27cabdbf-b17b-424c-8b45-8ff884f5bf38/YVx4SYzltC.lottie"
           loop
           autoplay
-          style={{width: '18px', height: '18px'}}
+          style={{width: '13px', height: '13px'}}
         />
       </span>
       <span className="announcement-bar__city">{label}</span>
@@ -248,12 +265,15 @@ function ShopMenu({
         if ((event.target as HTMLElement).matches(':focus-visible')) show();
       }}
       onBlur={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) hideSoon();
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null))
+          hideSoon();
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           onOpenChange(false);
-          rootRef.current?.querySelector<HTMLElement>('.header__text-btn')?.focus();
+          rootRef.current
+            ?.querySelector<HTMLElement>('.header__text-btn')
+            ?.focus();
         }
       }}
     >
@@ -277,7 +297,10 @@ function ShopMenu({
       </NavLink>
       <div id={menuId} className="header__shop-menu">
         <ul className="header__shop-list">
-          <li className="header__shop-item header__shop-item--all" style={{'--i': 0} as React.CSSProperties}>
+          <li
+            className="header__shop-item header__shop-item--all"
+            style={{'--i': 0} as React.CSSProperties}
+          >
             <NavLink
               to={url}
               prefetch="intent"
@@ -336,7 +359,12 @@ function CartBadge({count}: {count: number}) {
       className="header__text-btn"
       onClick={() => {
         open('cart');
-        publish('cart_viewed', {cart, prevCart, shop, url: window.location.href || ''} as CartViewPayload);
+        publish('cart_viewed', {
+          cart,
+          prevCart,
+          shop,
+          url: window.location.href || '',
+        } as CartViewPayload);
       }}
       aria-label={`Cart (${count} items)`}
     >
@@ -346,7 +374,13 @@ function CartBadge({count}: {count: number}) {
 }
 
 function CartToggle({cart}: Pick<HeaderProps, 'cart'>) {
-  return (<Suspense fallback={<CartBadge count={0} />}><Await resolve={cart}><CartBanner /></Await></Suspense>);
+  return (
+    <Suspense fallback={<CartBadge count={0} />}>
+      <Await resolve={cart}>
+        <CartBanner />
+      </Await>
+    </Suspense>
+  );
 }
 
 function CartBanner() {
@@ -409,9 +443,18 @@ export function HeaderMenu({
                     height="6"
                     viewBox="0 0 10 6"
                     fill="none"
-                    style={{transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : 'none'}}
+                    style={{
+                      transition: 'transform 0.2s',
+                      transform: isOpen ? 'rotate(180deg)' : 'none',
+                    }}
                   >
-                    <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <path
+                      d="M1 1L5 5L9 1"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
                   </svg>
                 </button>
                 {isOpen && (
@@ -451,7 +494,13 @@ export function HeaderMenu({
           }
 
           return (
-            <NavLink key={item.id} end onClick={close} prefetch="intent" to={url}>
+            <NavLink
+              key={item.id}
+              end
+              onClick={close}
+              prefetch="intent"
+              to={url}
+            >
               {item.title}
             </NavLink>
           );
@@ -468,9 +517,41 @@ export function HeaderMenu({
 const FALLBACK_HEADER_MENU = {
   id: 'gid://shopify/Menu/199655587896',
   items: [
-    {id: 'gid://shopify/MenuItem/461609500728', resourceId: null, tags: [], title: 'Collections', type: 'HTTP', url: '/collections', items: []},
-    {id: 'gid://shopify/MenuItem/461609533496', resourceId: null, tags: [], title: 'Blog', type: 'HTTP', url: '/blogs/journal', items: []},
-    {id: 'gid://shopify/MenuItem/461609566264', resourceId: null, tags: [], title: 'Policies', type: 'HTTP', url: '/policies', items: []},
-    {id: 'gid://shopify/MenuItem/461609599032', resourceId: 'gid://shopify/Page/105312206904', tags: [], title: 'About', type: 'PAGE', url: '/pages/about', items: []},
+    {
+      id: 'gid://shopify/MenuItem/461609500728',
+      resourceId: null,
+      tags: [],
+      title: 'Collections',
+      type: 'HTTP',
+      url: '/collections',
+      items: [],
+    },
+    {
+      id: 'gid://shopify/MenuItem/461609533496',
+      resourceId: null,
+      tags: [],
+      title: 'Blog',
+      type: 'HTTP',
+      url: '/blogs/journal',
+      items: [],
+    },
+    {
+      id: 'gid://shopify/MenuItem/461609566264',
+      resourceId: null,
+      tags: [],
+      title: 'Policies',
+      type: 'HTTP',
+      url: '/policies',
+      items: [],
+    },
+    {
+      id: 'gid://shopify/MenuItem/461609599032',
+      resourceId: 'gid://shopify/Page/105312206904',
+      tags: [],
+      title: 'About',
+      type: 'PAGE',
+      url: '/pages/about',
+      items: [],
+    },
   ],
 };

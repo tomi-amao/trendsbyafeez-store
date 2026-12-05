@@ -9,7 +9,6 @@ import type {
   RecommendedProductsQuery,
 } from 'storefrontapi.generated';
 import {ProductItem} from '~/components/ProductItem';
-import {AnnouncementBar} from '~/components/Header';
 import {getAdminAccessToken, fetchAdminFiles, fetchAdminHeroMedia} from '~/utils/shopify-admin.server';
 import type {AdminHeroMedia} from '~/utils/shopify-admin.server';
 import {getHiddenProductTagsUpper, productHasHiddenTag} from '~/lib/hiddenTags';
@@ -359,8 +358,6 @@ function HeroSection({
         >
           <ScrambleCta from="IF YOU SAW ME" to="SHOP" delay={1400} />
         </Link>
-        {/* "I WAS IN …" ticker, directly below SHOP */}
-        <AnnouncementBar />
       </div>
     </section>
   );
