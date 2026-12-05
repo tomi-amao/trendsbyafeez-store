@@ -28,7 +28,6 @@ import {isEnquireProduct} from '~/lib/enquire';
 import type {ActionFunctionArgs} from 'react-router';
 import {getAdminAccessToken} from '~/utils/shopify-admin.server';
 import {
-  DEFAULT_SHOP_FROM,
   DEFAULT_SHOP_TO,
   sendShopEmail,
   type EmailDetail,
@@ -45,10 +44,9 @@ import {
   type EnquiryDraftResult,
 } from '~/utils/shopify-draft-orders.server';
 
-export const DEFAULT_ENQUIRY_TO = DEFAULT_SHOP_TO;
-export const DEFAULT_ENQUIRY_FROM = DEFAULT_SHOP_FROM;
-
-const FALLBACK_ERROR = `Sorry, we couldn't send your enquiry. Please email us at ${DEFAULT_ENQUIRY_TO}.`;
+// Route modules must only export loader/action (etc.): any other export that
+// touches *.server code ends up in the browser bundle and fails the build.
+const FALLBACK_ERROR = `Sorry, we couldn't send your enquiry. Please email us at ${DEFAULT_SHOP_TO}.`;
 const HANDLE_RE = /^[a-z0-9][a-z0-9-]*$/i;
 const VARIANT_ID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
 

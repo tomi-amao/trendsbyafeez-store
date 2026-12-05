@@ -2,7 +2,11 @@
  * Tests for /api/enquiry action
  */
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {action, DEFAULT_ENQUIRY_FROM, DEFAULT_ENQUIRY_TO} from '~/routes/api.enquiry';
+import {action} from '~/routes/api.enquiry';
+import {
+  DEFAULT_SHOP_FROM as DEFAULT_ENQUIRY_FROM,
+  DEFAULT_SHOP_TO as DEFAULT_ENQUIRY_TO,
+} from '~/utils/shop-email.server';
 import {getAdminAccessToken} from '~/utils/shopify-admin.server';
 import {createEnquiryDraftOrder} from '~/utils/shopify-draft-orders.server';
 
