@@ -8,6 +8,7 @@ import type {
   RecommendedProductFragment,
 } from 'storefrontapi.generated';
 import {useVariantUrl} from '~/lib/variants';
+import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
 
 interface QvImage {
   id?: string | null;
@@ -106,7 +107,34 @@ type ProductWithExtras = ProductCardProduct & {
   totalInventory?: number | null;
   images?: {nodes: QvImage[]} | null;
   tags?: string[];
+  options?: Array<{name: string; optionValues: Array<{name: string}>}> | null;
 };
+
+/** "£120 GBP" / "£8.50 GBP" — drops .00 on whole amounts, always shows the currency code. */
+export function formatCardPrice(money: {amount: string; currencyCode: string}): string {
+  const amount = Number(money.amount);
+  const whole = Number.isInteger(amount);
+  const formatted = new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency: money.currencyCode,
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(amount);
+  return `${formatted} ${money.currencyCode}`;
+}
+
+/**
+ * Muted second line under the product name, e.g. "1 Color" / "3 Colors".
+ * Counts the values of a Color/Colour option; products without one count as 1.
+ * Returns null when the query didn't include `options`.
+ */
+function getColorLabel(product: ProductCardProduct): string | null {
+  const options = (product as ProductWithExtras).options;
+  if (!options) return null;
+  const colorOption = options.find((o) => /^colou?rs?$/i.test(o.name.trim()));
+  const count = Math.max(1, colorOption?.optionValues.length ?? 1);
+  return `${count} ${count === 1 ? 'Color' : 'Colors'}`;
+}
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -154,13 +182,17 @@ export function ProductItem({
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const variantUrl = useVariantUrl(product.handle);
   const image = product.featuredImage;
-  const available = getAvailability(product);
+  // Enquire-only products are never shown as sold out — they aren't bought online
+  const available =
+    getAvailability(product) || isEnquireProduct((product as ProductWithExtras).tags);
+  const enquire = isEnquireProduct((product as ProductWithExtras).tags);
   const comingSoon = isComingSoon(product);
   const preorder = isPreorder(product);
   const showPreorderBadge = showCollectionPreorderBadge && available && !comingSoon && preorder;
   const inventory = getTotalInventory(product);
   const isLowStock = inventory !== null && inventory > 0 && inventory <= LOW_STOCK_THRESHOLD;
   const secondImage = getSecondImage(product);
+  const colorLabel = getColorLabel(product);
 
   const openQuickView = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -190,6 +222,11 @@ export function ProductItem({
         <div className="product-card__fig">
           <Link className="product-card" prefetch="intent" to={variantUrl} tabIndex={-1} aria-hidden="true">
             <div className={`product-card__image${secondImage ? ' product-card__image--has-hover' : ''}`}>
+              {!image && (
+                <span className="product-card__no-image" aria-hidden="true">
+                  Image coming soon
+                </span>
+              )}
               {image && (
                 <Image
                   className="product-card__image-primary"
@@ -252,10 +289,17 @@ export function ProductItem({
         </div>
         {/* Product info — separate focusable link */}
         <Link className="product-card__info" prefetch="intent" to={variantUrl}>
-          <h4 className="product-card__title">{product.title}</h4>
-          <span className="product-card__price">
-            <Money data={product.priceRange.minVariantPrice} />
+          <span className="product-card__row">
+            <h4 className="product-card__title">{product.title}</h4>
+            <span className="product-card__price">
+              {showPriceOnRequest(enquire, product.priceRange.minVariantPrice)
+                ? PRICE_ON_REQUEST
+                : formatCardPrice(product.priceRange.minVariantPrice)}
+            </span>
           </span>
+          {colorLabel && (
+            <span className="product-card__meta">{colorLabel}</span>
+          )}
           {/* {available && isLowStock && (
             <span className="product-card__low-stock-text" aria-live="polite">
               Only {inventory} left
@@ -272,6 +316,7 @@ export function ProductItem({
             onClose={closeQuickView}
             comingSoon={comingSoon}
             preorder={showCollectionPreorderBadge && preorder && !comingSoon}
+            enquire={enquire}
           />,
           document.body,
         )}
@@ -286,12 +331,15 @@ function QuickViewPanel({
   onClose,
   comingSoon,
   preorder,
+  enquire,
 }: {
   handle: string;
   variantUrl: string;
   onClose: () => void;
   comingSoon: boolean;
   preorder: boolean;
+  /** Enquire-only product: link to the product page's enquiry form instead of adding to cart. */
+  enquire: boolean;
 }) {
   const fetcher = useFetcher<{
     product: QuickViewProduct;
@@ -452,7 +500,7 @@ function QuickViewPanel({
                 <p className="quickview-panel__vendor">{product.vendor}</p>
               )}
               <h2 className="quickview-panel__title">{product.title}</h2>
-              {(isPreorder || comingSoon || !isVariantAvailable) && (
+              {!enquire && (isPreorder || comingSoon || !isVariantAvailable) && (
                 <div
                   className={`quickview-panel__status-badge${isPreorder ? ' quickview-panel__status-badge--preorder' : ''}${comingSoon ? ' quickview-panel__status-badge--coming-soon' : ''}`}
                   aria-live="polite"
@@ -467,7 +515,11 @@ function QuickViewPanel({
                 </div>
               )}
               <p className="quickview-panel__price">
-                <Money data={(selectedVariant?.price ?? product.priceRange.minVariantPrice) as any} />
+                {showPriceOnRequest(enquire, selectedVariant?.price ?? product.priceRange.minVariantPrice) ? (
+                  PRICE_ON_REQUEST
+                ) : (
+                  <Money data={(selectedVariant?.price ?? product.priceRange.minVariantPrice) as any} />
+                )}
               </p>
               {isPreorder && preorderEstimatedShipText && (
                 <p className="quickview-panel__preorder-note">
@@ -519,7 +571,18 @@ function QuickViewPanel({
                 );
               })}
 
-              {selectedVariant && (
+              {enquire && (
+                <Link
+                  to={`${variantUrl}${variantUrl.includes('?') ? '&' : '?'}enquire`}
+                  className="quickview-panel__add-to-cart quickview-panel__enquire"
+                  prefetch="intent"
+                  onClick={onClose}
+                >
+                  Enquire
+                </Link>
+              )}
+
+              {!enquire && selectedVariant && (
                 <CartForm
                   fetcherKey={`qv-cart-${handle}`}
                   route="/cart"

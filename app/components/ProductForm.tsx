@@ -1,4 +1,4 @@
-import {Link, useNavigate} from 'react-router';
+import {Link, useNavigate, useSearchParams} from 'react-router';
 import {type MappedProductOptions} from '@shopify/hydrogen';
 import type {
   Maybe,
@@ -6,6 +6,7 @@ import type {
 } from '@shopify/hydrogen/storefront-api-types';
 import {Truck} from '@phosphor-icons/react';
 import {AddToCartButton} from './AddToCartButton';
+import {EnquireForm} from './EnquireForm';
 import {useAside} from './Aside';
 import type {ProductFragment} from 'storefrontapi.generated';
 
@@ -75,14 +76,18 @@ export function ProductForm({
   onSizeChartClick,
   comingSoon = false,
   preorderConfig,
+  enquire,
 }: {
   productOptions: MappedProductOptions[];
   selectedVariant: ProductFragment['selectedOrFirstAvailableVariant'];
   onSizeChartClick?: () => void;
   comingSoon?: boolean;
   preorderConfig?: PreorderConfig;
+  /** Set for products tagged `enquire`: shows the Enquire form instead of Add to cart. */
+  enquire?: {productTitle: string; productHandle: string};
 }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const {open} = useAside();
 
   // Check if any size option is selected
@@ -207,6 +212,16 @@ export function ProductForm({
         );
       })}
 
+      {enquire ? (
+        <EnquireForm
+          productTitle={enquire.productTitle}
+          productHandle={enquire.productHandle}
+          variantId={selectedVariant?.id}
+          variantTitle={selectedVariant?.title}
+          defaultOpen={searchParams.has('enquire')}
+        />
+      ) : (
+      <>
       {isPreorder && (
         <div className="product-preorder" aria-live="polite">
           {preorderConfig?.badgeText && (
@@ -265,6 +280,8 @@ export function ProductForm({
       >
         {buttonLabel}
       </AddToCartButton>
+      </>
+      )}
     </div>
   );
 }

@@ -8,6 +8,9 @@ interface FooterProps {
   publicStoreDomain: string;
 }
 
+/** Collection handles to leave out of the footer's Shop column (e.g. Shopify's default "Home page" collection). */
+const HIDDEN_FOOTER_COLLECTIONS = ['frontpage'];
+
 function MarqueeDivider() {
   const text = 'IF YOU SAW ME \u00B7 I WAS NEVER HERE \u00B7 ';
   const repeated = Array(6).fill(text).join('');
@@ -95,11 +98,15 @@ export function Footer({
                       All Collections
                     </NavLink>
                   </li>
-                  <li>
-                    <NavLink prefetch="intent" to="/collections/all">
-                      New Arrivals
-                    </NavLink>
-                  </li>
+                  {footer?.collections.nodes
+                    .filter((collection) => !HIDDEN_FOOTER_COLLECTIONS.includes(collection.handle))
+                    .map((collection) => (
+                      <li key={collection.id}>
+                        <NavLink prefetch="intent" to={`/collections/${collection.handle}`}>
+                          {collection.title}
+                        </NavLink>
+                      </li>
+                    ))}
                 </ul>
               </div>
               <div className="footer__col">

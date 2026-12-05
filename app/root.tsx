@@ -66,6 +66,14 @@ export function links() {
       rel: 'preconnect',
       href: 'https://shop.app',
     },
+    // Inter Black: hero SHOP. Archivo Expanded (125% width): product titles, close to the logo's wide heavy face.
+    // Body text uses the system Helvetica stack.
+    {rel: 'preconnect', href: 'https://fonts.googleapis.com'},
+    {rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous'},
+    {
+      rel: 'stylesheet',
+      href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Inter:wght@900&display=swap',
+    },
     {rel: 'icon', type: 'image/webp', href: favicon},
   ];
 }

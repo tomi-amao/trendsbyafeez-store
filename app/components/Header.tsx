@@ -1,4 +1,4 @@
-import {Suspense, useEffect, useState, useRef} from 'react';
+import {Suspense, useEffect, useState} from 'react';
 import {Await, NavLink, useAsyncValue, useLocation, useRouteLoaderData} from 'react-router';
 import type {RootLoader} from '~/root';
 import {DotLottieReact} from '@lottiefiles/dotlottie-react';
@@ -65,30 +65,12 @@ export function Header({
     location.pathname === '/pages/gallery' ||
     Boolean(location.pathname.match(/^\/[a-z]{2}-[a-z]{2}\/pages\/gallery\/?$/i));
 
-  // Smart scroll: transparent on home at top; hidden when scrolling down; solid when scrolling up
-  const [headerState, setHeaderState] = useState<'top' | 'solid' | 'hidden'>('top');
-  const lastScrollY = useRef(0);
+  // Transparent over the hero at the top of the page; solid white once scrolling
+  const [headerState, setHeaderState] = useState<'top' | 'solid'>('top');
 
   useEffect(() => {
-    const ANNOUNCEMENT_H = 36; // matches --announcement-height in CSS
     const handleScroll = () => {
-      const currentY = window.scrollY;
-      const delta = currentY - lastScrollY.current;
-      lastScrollY.current = currentY;
-
-      // Slide header up to top:0 as announcement bar scrolls away
-      const newTop = Math.max(0, ANNOUNCEMENT_H - currentY);
-      document.documentElement.style.setProperty('--header-top', `${newTop}px`);
-
-      if (currentY < 80) {
-        setHeaderState('top');
-      } else if (delta > 4) {
-        // Scrolling down
-        setHeaderState('hidden');
-      } else if (delta < -4) {
-        // Scrolling up
-        setHeaderState('solid');
-      }
+      setHeaderState(window.scrollY > 10 ? 'solid' : 'top');
     };
     window.addEventListener('scroll', handleScroll, {passive: true});
     handleScroll();
@@ -106,46 +88,38 @@ export function Header({
   const headerClass = [
     'header',
     (isHome || isGalleryIndex) && headerState === 'top' ? 'header--transparent' : 'header--solid',
-    headerState === 'hidden' ? 'header--hidden' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <>
-      <AnnouncementBar overMedia={isHome || isGalleryIndex} />
-      <header className={headerClass}>
-        <div className="header__left">
-          <MobileMenuToggle />
-          <DesktopNav
-            menu={menu}
-            primaryDomainUrl={shop.primaryDomain.url}
-            publicStoreDomain={publicStoreDomain}
-          />
-        </div>
-        <div className="header__center">
-          <NavLink prefetch="intent" to="/" end aria-label={shop.name}>
-            {typefaceUrl ? (
-              <img
-                src={typefaceUrl}
-                alt={shop.name}
-                className="header__typeface"
-              />
-            ) : (
-              <span className="header__logo">{shop.name}</span>
-            )}
-          </NavLink>
-        </div>
-        <div className="header__right">
-          <SearchToggle />
-          <CartToggle cart={cart} />
-        </div>
-      </header>
-    </>
+    <header className={headerClass}>
+      <div className="header__left">
+        <MenuToggle />
+      </div>
+      <div className="header__center">
+        <NavLink prefetch="intent" to="/" end aria-label={shop.name}>
+          {typefaceUrl ? (
+            <img
+              src={typefaceUrl}
+              alt={shop.name}
+              className="header__typeface"
+            />
+          ) : (
+            <span className="header__logo">{shop.name}</span>
+          )}
+        </NavLink>
+      </div>
+      <nav className="header__right" aria-label="Primary">
+        <SearchToggle />
+        <CartToggle cart={cart} />
+      </nav>
+    </header>
   );
 }
 
-function AnnouncementBar({overMedia}: {overMedia: boolean}) {
+/** Scrolling 'I WAS IN ...' ticker - rendered inside the landing page hero. */
+export function AnnouncementBar() {
   const times = useTimezoneClocks();
 
   const items = TIMEZONES.map(([label], i) => (
@@ -165,9 +139,7 @@ function AnnouncementBar({overMedia}: {overMedia: boolean}) {
   ));
 
   return (
-    <div
-      className={`announcement-bar ${overMedia ? 'announcement-bar--light' : 'announcement-bar--dark'}`}
-    >
+    <div className="announcement-bar">
       <div className="announcement-bar__track">
         {/* Duplicate for seamless loop */}
         {items}
@@ -178,115 +150,11 @@ function AnnouncementBar({overMedia}: {overMedia: boolean}) {
   );
 }
 
-function DesktopNav({
-  menu,
-  primaryDomainUrl,
-  publicStoreDomain,
-}: {
-  menu: HeaderProps['header']['menu'];
-  primaryDomainUrl: string;
-  publicStoreDomain: string;
-}) {
-  const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
-  const navRef = useRef<HTMLElement>(null);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleMouseEnter = (id: string) => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    setOpenSubmenu(id);
-  };
-
-  const handleMouseLeave = () => {
-    closeTimerRef.current = setTimeout(() => setOpenSubmenu(null), 120);
-  };
-
-  const resolveUrl = (url: string) =>
-    url.includes('myshopify.com') ||
-    url.includes(publicStoreDomain) ||
-    url.includes(primaryDomainUrl)
-      ? new URL(url).pathname
-      : url;
-
-  return (
-    <nav className="header__nav" ref={navRef}>
-      {(menu || FALLBACK_HEADER_MENU).items.map((item) => {
-        if (!item.url) return null;
-        const url = resolveUrl(item.url);
-        const hasSubmenu = item.items && item.items.length > 0;
-        const isOpen = openSubmenu === item.id;
-
-        if (hasSubmenu) {
-          return (
-            <div
-              key={item.id}
-              className={`header__nav-item header__nav-item--has-submenu${isOpen ? ' header__nav-item--open' : ''}`}
-              onMouseEnter={() => handleMouseEnter(item.id)}
-              onMouseLeave={handleMouseLeave}
-            >
-              <button
-                className="header__nav-link header__nav-link--btn"
-                aria-expanded={isOpen}
-                aria-haspopup="true"
-              >
-                {item.title}
-              </button>
-              <div className="header__submenu" role="menu" aria-hidden={!isOpen}>
-                <NavLink
-                  className="header__submenu-link header__submenu-link--all"
-                  to={url}
-                  prefetch="intent"
-                  onClick={() => setOpenSubmenu(null)}
-                  role="menuitem"
-                >
-                  All {item.title}
-                </NavLink>
-                {item.items!.map((sub) => {
-                  if (!sub.url) return null;
-                  const subUrl = resolveUrl(sub.url);
-                  if (subUrl.includes('/gallery')) return null;
-                  return (
-                    <NavLink
-                      key={sub.id}
-                      className="header__submenu-link"
-                      to={subUrl}
-                      prefetch="intent"
-                      onClick={() => setOpenSubmenu(null)}
-                      role="menuitem"
-                    >
-                      {sub.title}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        }
-
-        if (url === '/pages/gallery') {
-          return null;
-        }
-
-        return (
-          <NavLink
-            className="header__nav-link"
-            key={item.id}
-            prefetch="intent"
-            to={url}
-            end
-          >
-            {item.title}
-          </NavLink>
-        );
-      })}
-    </nav>
-  );
-}
-
-function MobileMenuToggle() {
+function MenuToggle() {
   const {open} = useAside();
   return (
-    <button className="header__icon-btn header__mobile-toggle" onClick={() => open('mobile')} aria-label="Open menu">
-      <svg width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+    <button className="header__text-btn" onClick={() => open('mobile')}>
+      Menu
     </button>
   );
 }
@@ -294,8 +162,8 @@ function MobileMenuToggle() {
 function SearchToggle() {
   const {open} = useAside();
   return (
-    <button className="header__icon-btn" onClick={() => open('search')} aria-label="Search">
-      <svg width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="9" cy="9" r="5.5"/><line x1="13.5" y1="13.5" x2="17" y2="17"/></svg>
+    <button className="header__text-btn" onClick={() => open('search')}>
+      Search
     </button>
   );
 }
@@ -304,9 +172,15 @@ function CartBadge({count}: {count: number}) {
   const {open} = useAside();
   const {publish, shop, cart, prevCart} = useAnalytics();
   return (
-    <button className="header__icon-btn" onClick={() => { open('cart'); publish('cart_viewed', {cart, prevCart, shop, url: window.location.href || ''} as CartViewPayload); }} aria-label={`Cart (${count} items)`}>
-      <svg width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 7h10l-1 8H6L5 7z"/><path d="M8 7V5a2 2 0 0 1 4 0v2"/></svg>
-      {count > 0 && <span className="header__cart-count">{count}</span>}
+    <button
+      className="header__text-btn"
+      onClick={() => {
+        open('cart');
+        publish('cart_viewed', {cart, prevCart, shop, url: window.location.href || ''} as CartViewPayload);
+      }}
+      aria-label={`Cart (${count} items)`}
+    >
+      Cart<sup className="header__cart-count">{count}</sup>
     </button>
   );
 }

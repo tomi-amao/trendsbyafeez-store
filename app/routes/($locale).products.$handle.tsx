@@ -15,6 +15,7 @@ import {ProductPrice} from '~/components/ProductPrice';
 import {ProductForm} from '~/components/ProductForm';
 import {ProductItem} from '~/components/ProductItem';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
+import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
 import type {RecommendedProductsQuery} from 'storefrontapi.generated';
 
 type StoqPlanLike = {
@@ -473,7 +474,7 @@ export default function Product() {
     selectedOrFirstAvailableVariant: selectedVariant,
   });
 
-  const {title, descriptionHtml, vendor} = product;
+  const {title, descriptionHtml} = product;
   const preorderConfig = getVariantPreorderConfig(selectedVariant as any, stoqSellingPlans);
 
   // Collect all images for gallery
@@ -574,13 +575,16 @@ export default function Product() {
 
         {/* Product Info Sidebar */}
         <div className="product-info">
-          {vendor && <p className="product-info__vendor">{vendor}</p>}
           <h1 className="product-info__title">{title}</h1>
           <div className="product-info__price">
-            <ProductPrice
-              price={selectedVariant?.price}
-              compareAtPrice={selectedVariant?.compareAtPrice}
-            />
+            {showPriceOnRequest(isEnquireProduct(product.tags), selectedVariant?.price) ? (
+              <span>{PRICE_ON_REQUEST}</span>
+            ) : (
+              <ProductPrice
+                price={selectedVariant?.price}
+                compareAtPrice={selectedVariant?.compareAtPrice}
+              />
+            )}
             {/* {(() => {
               const inv = (product as any).totalInventory;
               return typeof inv === 'number' && inv > 0 && inv <= 5 ? (
@@ -597,6 +601,11 @@ export default function Product() {
             onSizeChartClick={() => setSizeChartOpen(true)}
             comingSoon={product.tags?.some((t: string) => t.toUpperCase() === 'COMING_SOON') ?? false}
             preorderConfig={preorderConfig}
+            enquire={
+              isEnquireProduct(product.tags)
+                ? {productTitle: title, productHandle: product.handle}
+                : undefined
+            }
           />
 
           {/* Horizontal Tabs (denimtears style) */}
@@ -608,17 +617,19 @@ export default function Product() {
               >
                 Details
               </button>
+              <span className="product-tabs-horizontal__sep" aria-hidden="true">·</span>
               <button
                 className={`product-tabs-horizontal__tab ${activeTab === 'shipping' ? 'product-tabs-horizontal__tab--active' : ''}`}
                 onClick={() => setActiveTab('shipping')}
               >
                 Shipping
               </button>
+              <span className="product-tabs-horizontal__sep" aria-hidden="true">·</span>
               <button
                 className={`product-tabs-horizontal__tab ${activeTab === 'returns' ? 'product-tabs-horizontal__tab--active' : ''}`}
                 onClick={() => setActiveTab('returns')}
               >
-                Returns & Exchanges
+                Returns
               </button>
             </div>
             <div className="product-tabs-horizontal__content">

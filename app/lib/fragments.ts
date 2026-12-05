@@ -237,6 +237,14 @@ export const FOOTER_QUERY = `#graphql
     menu(handle: $footerMenuHandle) {
       ...Menu
     }
+    # Listed in the footer's Shop column
+    collections(first: 30, sortKey: TITLE) {
+      nodes {
+        id
+        handle
+        title
+      }
+    }
   }
   ${MENU_FRAGMENT}
 ` as const;

@@ -185,6 +185,12 @@ const COLLECTION_ITEM_FRAGMENT = `#graphql
     handle
     title
     tags
+    options(first: 5) {
+      name
+      optionValues {
+        name
+      }
+    }
     availableForSale
     totalInventory
     featuredImage {

@@ -9,13 +9,21 @@ import type {
   RecommendedProductsQuery,
 } from 'storefrontapi.generated';
 import {ProductItem} from '~/components/ProductItem';
+import {AnnouncementBar} from '~/components/Header';
 import {getAdminAccessToken, fetchAdminFiles, fetchAdminHeroMedia} from '~/utils/shopify-admin.server';
 import type {AdminHeroMedia} from '~/utils/shopify-admin.server';
 import {getHiddenProductTagsUpper, productHasHiddenTag} from '~/lib/hiddenTags';
+import {resolveHeroConfig, type HeroSlot} from '~/lib/heroConfig';
 
 /**
  * Hero media config — set the filename (from Shopify Files) for each
  * breakpoint, or leave as null to fall back to the collection image.
+ *
+ * These are the DEFAULTS. Environment variables override them, so the hero
+ * can be changed per environment (local / staging / production) without a
+ * code change — see `resolveHeroConfig` in app/lib/heroConfig.ts:
+ *   HERO_DESKTOP_FILENAME, HERO_DESKTOP_POSITION
+ *   HERO_MOBILE_FILENAME,  HERO_MOBILE_POSITION
  *
  * Supports both images (.jpg, .png, .webp) and videos (.mp4, .mov).
  *
@@ -30,14 +38,15 @@ import {getHiddenProductTagsUpper, productHasHiddenTag} from '~/lib/hiddenTags';
  *
  * Leave HERO_MOBILE as null to reuse the desktop media on all screen sizes.
  */
-const HERO_DESKTOP: {filename: string; position?: string} | null = { filename: 'HOMEPAGE_LANDSCAPE' };
-const HERO_MOBILE:  {filename: string; position?: string} | null = { filename: 'GDDUP' };
+const HERO_DESKTOP: HeroSlot = { filename: 'HOMEPAGE_LANDSCAPE' };
+const HERO_MOBILE:  HeroSlot = { filename: 'GDDUP' };
 
 /**
  * Collection shown below the hero as the user scrolls down.
  * Must match the collection's handle in Shopify admin (the last part of its URL).
  */
 const NEW_ARRIVALS_HANDLE = 'new-arrivals';
+
 const NEW_ARRIVALS_LIMIT = 8;
 
 export const meta: Route.MetaFunction = () => {
@@ -67,17 +76,22 @@ async function loadCriticalData({context}: Route.LoaderArgs) {
     }
   };
 
+  const heroConfig = resolveHeroConfig(env, {desktop: HERO_DESKTOP, mobile: HERO_MOBILE});
+
   const [collectionsResult, heroDesktop, heroMobile] = await Promise.all([
     context.storefront.query(FEATURED_COLLECTION_QUERY, {
       cache: context.storefront.CacheShort(),
     }),
-    fetchHeroMedia(HERO_DESKTOP?.filename ?? null),
-    fetchHeroMedia(HERO_MOBILE?.filename ?? null),
+    fetchHeroMedia(heroConfig.desktop?.filename ?? null),
+    fetchHeroMedia(heroConfig.mobile?.filename ?? null),
   ]);
 
   return {
     featuredCollection: collectionsResult.collections.nodes[0],
     allCollections: collectionsResult.collections.nodes,
+    heroDesktopPosition: heroConfig.desktop?.position,
+    heroMobilePosition: heroConfig.mobile?.position,
+    hasSeparateMobileHero: Boolean(heroConfig.mobile),
     heroDesktop,
     // If no mobile-specific file was configured, fall back to desktop
     heroMobile: heroMobile ?? heroDesktop,
@@ -212,8 +226,9 @@ export default function Homepage() {
         collection={data.featuredCollection}
         heroDesktop={data.heroDesktop ?? null}
         heroMobile={data.heroMobile ?? null}
-        desktopPosition={HERO_DESKTOP?.position}
-        mobilePosition={HERO_MOBILE?.position}
+        desktopPosition={data.heroDesktopPosition}
+        mobilePosition={data.heroMobilePosition}
+        hasSeparateMobile={data.hasSeparateMobileHero}
       />
       <NewArrivals data={data.newArrivals} />
       {/* <FeaturedProducts products={data.recommendedProducts} /> */}
@@ -271,19 +286,20 @@ function HeroSection({
   heroMobile,
   desktopPosition,
   mobilePosition,
+  hasSeparateMobile,
 }: {
   collection: FeaturedCollectionFragment;
   heroDesktop: AdminHeroMedia | null;
   heroMobile: AdminHeroMedia | null;
   desktopPosition?: string;
   mobilePosition?: string;
+  hasSeparateMobile: boolean;
 }) {
   if (!collection) return null;
   const fallbackImage = collection.image;
 
   const desktop = heroDesktop;
   const mobile = heroMobile;
-  const hasSeparateMobile = !!HERO_MOBILE;
 
   const bothImages =
     desktop?.type === 'image' && mobile?.type === 'image';
@@ -335,23 +351,17 @@ function HeroSection({
       ) : null}
 
       <div className="hero__overlay" />
+      <div className="hero__top">
+        <AnnouncementBar />
+      </div>
       <div className="hero__content">
-        {/* <span className="hero__tag">Now Available</span> */}
-        {/* <h1 className="hero__title">
-          <span className="hero__title-line">{collection.title}</span>
-        </h1> */}
-        {collection.description && (
-          <p className="hero__description">{collection.description}</p>
-        )}
-        <div className="hero__actions">
-          <Link
-            to={`/collections/${collection.handle}`}
-            className="hero__cta"
-            prefetch="intent"
-          >
-            <ScrambleCta from="IF YOU SAW ME" to="SHOP NOW" delay={1400} />
-          </Link>
-        </div>
+        <Link
+          to={`/collections/${collection.handle}`}
+          className="hero__shop"
+          prefetch="intent"
+        >
+          <ScrambleCta from="IF YOU SAW ME" to="SHOP" delay={1400} />
+        </Link>
       </div>
     </section>
   );
@@ -370,7 +380,7 @@ function NewArrivals({data}: {data: Promise<NewArrivalsData>}) {
   return (
     <section
       ref={sectionRef}
-      className="homepage-section new-arrivals reveal"
+      className="new-arrivals reveal"
       aria-label="New Arrivals"
     >
       <Suspense
@@ -388,16 +398,6 @@ function NewArrivals({data}: {data: Promise<NewArrivalsData>}) {
           {(resolved) =>
             resolved ? (
               <>
-                <div className="homepage-section__header">
-                  <h2 className="homepage-section__title">New Arrivals</h2>
-                  <Link
-                    to={`/collections/${resolved.handle}`}
-                    className="homepage-section__link"
-                    prefetch="intent"
-                  >
-                    View All
-                  </Link>
-                </div>
                 <div className="products-grid">
                   {resolved.products.map((product) => (
                     <ProductItem
@@ -407,6 +407,15 @@ function NewArrivals({data}: {data: Promise<NewArrivalsData>}) {
                       showCollectionPreorderBadge
                     />
                   ))}
+                </div>
+                <div className="new-arrivals__actions">
+                  <Link
+                    to={`/collections/${resolved.handle}`}
+                    className="new-arrivals__button"
+                    prefetch="intent"
+                  >
+                    Shop New Arrivals
+                  </Link>
                 </div>
               </>
             ) : null
@@ -710,6 +719,12 @@ const NEW_ARRIVALS_QUERY = `#graphql
     tags
     availableForSale
     totalInventory
+    options(first: 5) {
+      name
+      optionValues {
+        name
+      }
+    }
     featuredImage {
       id
       altText
