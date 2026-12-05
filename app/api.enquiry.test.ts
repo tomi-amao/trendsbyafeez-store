@@ -2,12 +2,7 @@
  * Tests for /api/enquiry action
  */
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {
-  action,
-  DEFAULT_ENQUIRY_FROM,
-  DEFAULT_ENQUIRY_TO,
-  isCrossSiteRequest,
-} from '~/routes/api.enquiry';
+import {action, DEFAULT_ENQUIRY_FROM, DEFAULT_ENQUIRY_TO} from '~/routes/api.enquiry';
 import {getAdminAccessToken} from '~/utils/shopify-admin.server';
 import {createEnquiryDraftOrder} from '~/utils/shopify-draft-orders.server';
 
@@ -319,22 +314,5 @@ describe('api.enquiry action', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     const {status} = await run(VALID_FIELDS);
     expect(status).toBe(502);
-  });
-});
-
-describe('isCrossSiteRequest', () => {
-  const req = (headers: Record<string, string>) =>
-    new Request('https://shop.test/api/enquiry', {method: 'POST', headers});
-
-  it('allows same-site posts and requests without an Origin', () => {
-    expect(isCrossSiteRequest(req({Origin: 'https://shop.test'}))).toBe(false);
-    expect(isCrossSiteRequest(req({}))).toBe(false);
-    expect(isCrossSiteRequest(req({'Sec-Fetch-Site': 'same-origin'}))).toBe(false);
-  });
-
-  it('flags other origins, cross-site fetches and malformed origins', () => {
-    expect(isCrossSiteRequest(req({Origin: 'https://evil.example'}))).toBe(true);
-    expect(isCrossSiteRequest(req({'Sec-Fetch-Site': 'cross-site'}))).toBe(true);
-    expect(isCrossSiteRequest(req({Origin: 'null'}))).toBe(true);
   });
 });

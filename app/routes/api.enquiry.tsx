@@ -28,15 +28,27 @@ import {isEnquireProduct} from '~/lib/enquire';
 import type {ActionFunctionArgs} from 'react-router';
 import {getAdminAccessToken} from '~/utils/shopify-admin.server';
 import {
+  DEFAULT_SHOP_FROM,
+  DEFAULT_SHOP_TO,
+  sendShopEmail,
+  type EmailDetail,
+} from '~/utils/shop-email.server';
+import {
+  EMAIL_RE,
+  isCrossSiteRequest,
+  isHoneypotFilled,
+  multiLine,
+  singleLine,
+} from '~/lib/form-safety';
+import {
   createEnquiryDraftOrder,
   type EnquiryDraftResult,
 } from '~/utils/shopify-draft-orders.server';
 
-export const DEFAULT_ENQUIRY_TO = 'info@trendsbyafeez.com';
-export const DEFAULT_ENQUIRY_FROM = 'TRENDSBYAFEEZ <enquiries@trendsbyafeez.com>';
+export const DEFAULT_ENQUIRY_TO = DEFAULT_SHOP_TO;
+export const DEFAULT_ENQUIRY_FROM = DEFAULT_SHOP_FROM;
 
 const FALLBACK_ERROR = `Sorry, we couldn't send your enquiry. Please email us at ${DEFAULT_ENQUIRY_TO}.`;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HANDLE_RE = /^[a-z0-9][a-z0-9-]*$/i;
 const VARIANT_ID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
 
@@ -81,41 +93,6 @@ type Enquiry = {
   variantId: string;
 };
 
-/** Multi-line field (the message): trimmed and length-limited. */
-function field(formData: FormData, key: string, max: number) {
-  return String(formData.get(key) ?? '').trim().slice(0, max);
-}
-
-/** One-line field: line breaks collapsed so they can't distort the email subject or headers. */
-function singleLine(formData: FormData, key: string, max: number) {
-  return String(formData.get(key) ?? '')
-    .replace(/[\r\n\t\u2028\u2029]+/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-    .slice(0, max);
-}
-
-/** True when the browser says this POST came from another website. */
-export function isCrossSiteRequest(request: Request): boolean {
-  if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return true;
-  const origin = request.headers.get('Origin');
-  if (!origin) return false;
-  try {
-    return new URL(origin).host !== new URL(request.url).host;
-  } catch {
-    return true;
-  }
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 export async function action({request, context}: ActionFunctionArgs) {
   if (request.method !== 'POST') {
     return data<EnquiryResult>({success: false, error: 'Method not allowed'}, {status: 405});
@@ -128,14 +105,14 @@ export async function action({request, context}: ActionFunctionArgs) {
   const formData = await request.formData();
 
   // Honeypot: real visitors never see or fill this field. Pretend it worked.
-  if (String(formData.get('website') ?? '').trim()) {
+  if (isHoneypotFilled(formData)) {
     return data<EnquiryResult>({success: true});
   }
 
   const name = singleLine(formData, 'name', LIMITS.name);
   const email = singleLine(formData, 'email', LIMITS.email).toLowerCase();
   const phone = singleLine(formData, 'phone', LIMITS.phone);
-  const message = field(formData, 'message', LIMITS.message);
+  const message = multiLine(formData, 'message', LIMITS.message);
   const productHandle = singleLine(formData, 'productHandle', LIMITS.product);
   const variantId = singleLine(formData, 'variantId', LIMITS.product);
 
@@ -247,76 +224,21 @@ async function sendEnquiryEmail(
   enquiry: Enquiry,
   draft: EnquiryDraftResult | null,
 ): Promise<boolean> {
-  const apiKey = env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error('[enquiry] RESEND_API_KEY is not set — email skipped');
-    return false;
-  }
-
-  const details: Array<[string, string, string?]> = [
+  const details: EmailDetail[] = [
     ['Product', enquiry.productLabel],
     ['Link', enquiry.productUrl, enquiry.productUrl],
-    ...(draft
-      ? ([['Draft order', `${draft.name} — open in Shopify`, draft.adminUrl]] as Array<
-          [string, string, string]
-        >)
-      : []),
+    ...(draft ? ([['Draft order', `${draft.name} — open in Shopify`, draft.adminUrl]] as EmailDetail[]) : []),
     ['Name', enquiry.name],
     ['Email', enquiry.email],
-    ...(enquiry.phone ? ([['Phone', enquiry.phone]] as Array<[string, string]>) : []),
+    ...(enquiry.phone ? ([['Phone', enquiry.phone]] as EmailDetail[]) : []),
   ];
 
-  const text = [
-    ...details.map(([label, value, href]) =>
-      href && href !== value ? `${label}: ${value} (${href})` : `${label}: ${value}`,
-    ),
-    '',
-    enquiry.message,
-  ].join('\n');
-
-  const html = `
-    <div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#111;line-height:1.5">
-      <p style="margin:0 0 16px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#737373">New product enquiry</p>
-      <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:16px">
-        ${details
-          .map(
-            ([label, value, href]) =>
-              `<tr><td style="padding:4px 16px 4px 0;color:#737373">${label}</td><td style="padding:4px 0">${
-                href ? `<a href="${escapeHtml(href)}">${escapeHtml(value)}</a>` : escapeHtml(value)
-              }</td></tr>`,
-          )
-          .join('')}
-      </table>
-      <p style="margin:0;white-space:pre-wrap">${escapeHtml(enquiry.message)}</p>
-    </div>`;
-
-  try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: env.ENQUIRY_FROM_EMAIL || DEFAULT_ENQUIRY_FROM,
-        to: [env.ENQUIRY_TO_EMAIL || DEFAULT_ENQUIRY_TO],
-        reply_to: enquiry.email,
-        subject: `Enquiry: ${enquiry.productLabel} — ${enquiry.name}${draft ? ` (${draft.name})` : ''}`,
-        text,
-        html,
-      }),
-    });
-
-    if (!response.ok) {
-      console.error(
-        `[enquiry] Resend responded ${response.status}:`,
-        await response.text().catch(() => ''),
-      );
-      return false;
-    }
-    return true;
-  } catch (error) {
-    console.error('[enquiry] Failed to reach Resend', error);
-    return false;
-  }
+  return sendShopEmail(env, {
+    source: 'enquiry',
+    subject: `Enquiry: ${enquiry.productLabel} — ${enquiry.name}${draft ? ` (${draft.name})` : ''}`,
+    heading: 'New product enquiry',
+    replyTo: enquiry.email,
+    details,
+    message: enquiry.message,
+  });
 }

@@ -6048,6 +6048,32 @@ body:has(.gallery-page) > main {
   margin: 0;
 }
 
+.contact-form__privacy {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.contact-form__privacy a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.contact-form__privacy a:hover {
+  color: var(--color-dark);
+}
+
+/* Honeypot: off-screen, never shown */
+.contact-form__hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    COOKIE POLICY PAGE
    ═══════════════════════════════════════════════════════════════════ */
