@@ -2536,6 +2536,35 @@ html[data-header-state="hidden"] .collection-controls {
   opacity: 0.85;
 }
 
+/* Ships-from notice (products with a custom.ships_from date) */
+.ships-from {
+  margin: 0 0 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.ships-from__title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ships-from__icon {
+  flex-shrink: 0;
+}
+
+.ships-from__detail {
+  margin: 0.25rem 0 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
 /* Horizontal Product Tabs: "Details · Shipping · Returns" */
 .product-tabs-horizontal {
   margin-top: 32px;
@@ -3060,6 +3089,27 @@ html[data-header-state="hidden"] .collection-controls {
 .cart-empty__cta:hover {
   background: var(--color-dark);
   color: var(--color-light);
+}
+
+/* Cart: whole order held to a ships-from date */
+.cart-ships-from {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--color-dark);
+}
+
+.cart-ships-from__title {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cart-ships-from__detail {
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
 }
 
 /* Cart offers (CCH pair, complete the set, durag bundle) — above the line items */

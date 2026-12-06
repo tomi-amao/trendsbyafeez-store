@@ -5,6 +5,7 @@ import {useAside} from '~/components/Aside';
 import {CartLineItem, type CartLine} from '~/components/CartLineItem';
 import {CartSummary} from './CartSummary';
 import {CartOffers} from './CartOffers';
+import {getCartShipsFrom} from '~/lib/shipsFrom';
 
 export type CartLayout = 'page' | 'aside';
 
@@ -57,6 +58,7 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
             Line items
           </p>
           {/* Offers sit above the line items so they're visible without scrolling */}
+          {cartHasItems && <CartShipsFromNotice lines={cart?.lines?.nodes ?? []} />}
           {cartHasItems && <CartOffers lines={cart?.lines?.nodes ?? []} />}
           <ul className="cart-lines" aria-labelledby="cart-lines">
             {(cart?.lines?.nodes ?? []).map((line) => {
@@ -112,6 +114,21 @@ function CartEmpty({
           Continue Shopping
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** Tells the customer the whole order waits for an item with a ships-from date. */
+function CartShipsFromNotice({lines}: {lines: CartLine[]}) {
+  const shipsFrom = getCartShipsFrom(lines);
+  if (!shipsFrom) return null;
+  return (
+    <div className="cart-ships-from" role="note">
+      <p className="cart-ships-from__title">Dispatched from {shipsFrom.label}</p>
+      <p className="cart-ships-from__detail">
+        Your order includes {shipsFrom.titles.join(' and ')}, so everything is sent
+        together from {shipsFrom.label}.
+      </p>
     </div>
   );
 }
