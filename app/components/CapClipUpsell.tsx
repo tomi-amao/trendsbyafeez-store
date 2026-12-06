@@ -16,7 +16,8 @@ export function CapClipUpsell({lines}: {lines: CartLine[]}) {
 
   useEffect(() => {
     if (eligible && fetcher.state === 'idle' && !fetcher.data) {
-      fetcher.load('/api/cap-clip');
+      // Fire-and-forget: the fetcher tracks its own loading state and data
+      void fetcher.load('/api/cap-clip');
     }
   }, [eligible, fetcher]);
 
