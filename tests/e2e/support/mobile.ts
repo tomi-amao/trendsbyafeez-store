@@ -128,6 +128,35 @@ export async function collectLayoutIssues(page: Page, deviceWidth: number): Prom
         const r = el.getBoundingClientRect();
         issues.pageWiderThanScreen.push(`  caused by ${describe(el)} (right edge ${Math.round(r.right)}px, ${Math.round(r.width)}px wide)`);
       }
+      // Elimination: hide elements one at a time (breadth-first) and report the
+      // deepest ones whose removal makes the page fit. Finds invisible or
+      // off-screen causes that measuring positions can miss.
+      const fits = () => document.documentElement.scrollWidth <= W + 1;
+      const fixes: Element[] = [];
+      let level: Element[] = [...document.body.children];
+      for (let depth = 0; depth < 8 && level.length; depth++) {
+        const next: Element[] = [];
+        for (const el of level.slice(0, 300)) {
+          const node = el as HTMLElement;
+          const previous = node.style.display;
+          node.style.display = 'none';
+          const fixed = fits();
+          node.style.display = previous;
+          if (fixed) {
+            fixes.push(el);
+            next.push(...el.children);
+          }
+        }
+        level = next;
+      }
+      const deepest = fixes.filter((el) => !fixes.some((other) => other !== el && el.contains(other)));
+      for (const el of deepest.slice(0, 5)) {
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        issues.pageWiderThanScreen.push(
+          `  hiding ${describe(el)} makes it fit (position ${cs.position}, left ${Math.round(r.left)}px, width ${Math.round(r.width)}px, min-width ${cs.minWidth}, white-space ${cs.whiteSpace})`,
+        );
+      }
     }
 
     // 2. Header groups must not collide
