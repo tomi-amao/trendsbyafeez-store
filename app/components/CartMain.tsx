@@ -5,6 +5,7 @@ import {useAside} from '~/components/Aside';
 import {CartLineItem, type CartLine} from '~/components/CartLineItem';
 import {CartSummary} from './CartSummary';
 import {CapClipUpsell} from './CapClipUpsell';
+import {DuragBundleNudge} from './DuragBundleNudge';
 
 export type CartLayout = 'page' | 'aside';
 
@@ -56,6 +57,13 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
           <p id="cart-lines" className="sr-only">
             Line items
           </p>
+          {/* Offers sit above the line items so they're visible without scrolling */}
+          {cartHasItems && (
+            <>
+              <DuragBundleNudge lines={cart?.lines?.nodes ?? []} />
+              <CapClipUpsell lines={cart?.lines?.nodes ?? []} />
+            </>
+          )}
           <ul className="cart-lines" aria-labelledby="cart-lines">
             {(cart?.lines?.nodes ?? []).map((line) => {
               if (
@@ -74,7 +82,6 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
               );
             })}
           </ul>
-          {cartHasItems && <CapClipUpsell lines={cart?.lines?.nodes ?? []} />}
         </div>
         {cartHasItems && <CartSummary cart={cart} layout={layout} />}
       </div>

@@ -8,6 +8,12 @@ import {Truck} from '@phosphor-icons/react';
 import {AddToCartButton} from './AddToCartButton';
 import {EnquireForm} from './EnquireForm';
 import {useAside} from './Aside';
+import {Money} from '@shopify/hydrogen';
+import {
+  DURAG_BUNDLE_MIN_QTY,
+  DURAG_BUNDLE_UNIT_PRICE,
+  duragBundleTotal,
+} from '~/lib/duragBundle';
 import type {ProductFragment} from 'storefrontapi.generated';
 
 type PreorderConfig = {
@@ -77,6 +83,7 @@ export function ProductForm({
   comingSoon = false,
   preorderConfig,
   enquire,
+  duragBundle = false,
 }: {
   productOptions: MappedProductOptions[];
   selectedVariant: ProductFragment['selectedOrFirstAvailableVariant'];
@@ -85,6 +92,8 @@ export function ProductForm({
   preorderConfig?: PreorderConfig;
   /** Set for products tagged `enquire`: shows the Enquire form instead of Add to cart. */
   enquire?: {productTitle: string; productHandle: string};
+  /** Set for products tagged `DURAG`: shows the buy-3+ bundle offer. */
+  duragBundle?: boolean;
 }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -280,6 +289,44 @@ export function ProductForm({
       >
         {buttonLabel}
       </AddToCartButton>
+
+      {duragBundle && !isPreorder && selectedVariant?.availableForSale && (
+        <div className="durag-bundle">
+          <p className="durag-bundle__note">
+            Buy {DURAG_BUNDLE_MIN_QTY} or more:{' '}
+            <Money
+              data={{
+                amount: DURAG_BUNDLE_UNIT_PRICE,
+                currencyCode: selectedVariant.price.currencyCode,
+              }}
+              as="span"
+            />{' '}
+            each
+          </p>
+          <AddToCartButton
+            className="durag-bundle__add"
+            onClick={() => {
+              open('cart');
+            }}
+            lines={[
+              {
+                merchandiseId: selectedVariant.id,
+                quantity: DURAG_BUNDLE_MIN_QTY,
+                selectedVariant,
+              },
+            ]}
+          >
+            Add {DURAG_BUNDLE_MIN_QTY} for{' '}
+            <Money
+              data={{
+                amount: duragBundleTotal(),
+                currencyCode: selectedVariant.price.currencyCode,
+              }}
+              as="span"
+            />
+          </AddToCartButton>
+        </div>
+      )}
       </>
       )}
     </div>
