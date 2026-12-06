@@ -186,11 +186,46 @@ a {
   filter: brightness(0) invert(1);
 }
 
-/* Scrolled / other pages: sticky white bar with black text */
+/* Scrolled / other pages: frosted-glass bar with black text — the page
+   shows through, blurred, as it scrolls underneath. The glass lives on a
+   pseudo-element: backdrop-filter on .header itself would make it the
+   containing block for the fixed-position menus inside it. */
 .header--solid {
-  background: var(--color-light);
+  background: transparent;
   color: var(--color-dark);
-  box-shadow: 0 1px 0 var(--color-border);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+}
+
+.header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--color-light);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.header--solid::before {
+  opacity: 1;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .header--solid::before {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+
+/* Keep it opaque for people who ask for less transparency */
+@media (prefers-reduced-transparency: reduce) {
+  .header--solid::before {
+    background: var(--color-light);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .header__left,
@@ -2651,6 +2686,36 @@ html[data-header-state="hidden"] .collection-controls {
 
 .size-chart-modal__close:hover {
   opacity: 1;
+}
+
+.size-chart-modal__actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* CM / IN unit switch */
+.size-chart-units {
+  display: inline-flex;
+  border: 1px solid var(--color-dark);
+}
+
+.size-chart-units__btn {
+  background: none;
+  border: none;
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.size-chart-units__btn[aria-pressed='true'] {
+  background: var(--color-dark);
+  color: var(--color-light);
 }
 
 .size-chart-modal__body {
