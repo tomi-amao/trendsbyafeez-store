@@ -1,15 +1,15 @@
 /**
- * Durag bundle — buy 3 or more products tagged DURAG and each one is £11.
+ * Durag bundle — buy 3 or more products tagged DURAG and each one is £10.
  *
  * The price itself is enforced by an automatic "Amount off products" discount in
- * Shopify Admin (DURAG collection, minimum quantity 3, £4 off each item). This module
+ * Shopify Admin (DURAG collection, minimum quantity 3, £5 off each item). This module
  * only drives the on-site messaging; keep DURAG_BUNDLE_UNIT_PRICE in sync with it.
  */
 
 export const DURAG_TAG = 'DURAG';
 export const DURAG_BUNDLE_MIN_QTY = 3;
 /** Per-durag price once the bundle is unlocked (GBP). */
-export const DURAG_BUNDLE_UNIT_PRICE = '11.00';
+export const DURAG_BUNDLE_UNIT_PRICE = '10.00';
 
 export function isDuragProduct(
   product: {tags?: string[] | null} | null | undefined,
@@ -44,6 +44,8 @@ export type DuragBundleProgress = {
   discountApplied: boolean;
   /** Variant to add when nudging, taken from the first durag line. */
   variantId: string | null;
+  /** What Shopify is actually charging per durag (after discounts). */
+  paidPerUnit: number;
 };
 
 export function getDuragBundleProgress(
@@ -70,5 +72,6 @@ export function getDuragBundleProgress(
     unlocked: count >= DURAG_BUNDLE_MIN_QTY,
     discountApplied: count > 0 && paid < full - 0.005,
     variantId,
+    paidPerUnit: count > 0 ? Math.round((paid / count) * 100) / 100 : 0,
   };
 }

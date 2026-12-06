@@ -4,8 +4,7 @@ import type {CartApiQueryFragment} from 'storefrontapi.generated';
 import {useAside} from '~/components/Aside';
 import {CartLineItem, type CartLine} from '~/components/CartLineItem';
 import {CartSummary} from './CartSummary';
-import {CapClipUpsell} from './CapClipUpsell';
-import {DuragBundleNudge} from './DuragBundleNudge';
+import {CartOffers} from './CartOffers';
 
 export type CartLayout = 'page' | 'aside';
 
@@ -58,12 +57,7 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
             Line items
           </p>
           {/* Offers sit above the line items so they're visible without scrolling */}
-          {cartHasItems && (
-            <>
-              <DuragBundleNudge lines={cart?.lines?.nodes ?? []} />
-              <CapClipUpsell lines={cart?.lines?.nodes ?? []} />
-            </>
-          )}
+          {cartHasItems && <CartOffers lines={cart?.lines?.nodes ?? []} />}
           <ul className="cart-lines" aria-labelledby="cart-lines">
             {(cart?.lines?.nodes ?? []).map((line) => {
               if (
