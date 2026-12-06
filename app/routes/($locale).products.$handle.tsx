@@ -13,6 +13,7 @@ import {
 } from '@shopify/hydrogen';
 import {ProductPrice} from '~/components/ProductPrice';
 import {ProductForm} from '~/components/ProductForm';
+import {isDuragProduct} from '~/lib/duragBundle';
 import {ProductItem} from '~/components/ProductItem';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
@@ -606,6 +607,7 @@ export default function Product() {
                 ? {productTitle: title, productHandle: product.handle}
                 : undefined
             }
+            duragBundle={isDuragProduct(product)}
           />
 
           {/* Horizontal Tabs (denimtears style) */}

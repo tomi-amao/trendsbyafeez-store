@@ -2057,6 +2057,28 @@ html[data-header-state="hidden"] .collection-controls {
   cursor: not-allowed;
 }
 
+/* Durag bundle (products tagged DURAG): buy 3+ offer under Add to cart */
+.durag-bundle {
+  margin-top: 0.75rem;
+}
+
+.durag-bundle__note {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+}
+
+.add-to-cart-button.durag-bundle__add {
+  background: transparent;
+  color: #504f56;
+}
+
+.add-to-cart-button.durag-bundle__add:hover:not(:disabled) {
+  background: #504f56;
+  color: var(--color-light);
+}
+
 /* ─── Enquire (products tagged `enquire`) ─────────────────────────
    Closed it looks exactly like Add to cart. Opening morphs the button
    into the header of a bordered panel and the form unfolds beneath it. */
@@ -2973,7 +2995,7 @@ html[data-header-state="hidden"] .collection-controls {
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  margin: 0.25rem 0 1.25rem;
+  margin: 0.75rem 0 0;
   padding: 0.85rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -3036,6 +3058,52 @@ html[data-header-state="hidden"] .collection-controls {
 }
 
 .cap-clip-upsell .add-to-cart-button.cap-clip-upsell__add {
+  width: auto;
+  flex-shrink: 0;
+  padding: 0.65rem 1rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+}
+
+/* Cart offer nudge (durag bundle progress) */
+.cart-offer {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0.75rem 0 0;
+  padding: 0.85rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.cart-offer--applied {
+  padding: 0.65rem 0.85rem;
+  background: transparent;
+}
+
+.cart-offer__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cart-offer__eyebrow {
+  margin: 0 0 0.2rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.cart-offer__title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+.cart-offer .add-to-cart-button.cart-offer__add {
   width: auto;
   flex-shrink: 0;
   padding: 0.65rem 1rem;
