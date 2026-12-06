@@ -3129,6 +3129,7 @@ html[data-header-state="hidden"] .collection-controls {
 
 .cart-discount-input {
   flex: 1;
+  min-width: 0; /* let the field shrink so the row fits small phones */
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--color-border);
   font-size: 0.75rem;
@@ -3326,6 +3327,7 @@ html[data-header-state="hidden"] .collection-controls {
 
 .search-page__input {
   flex: 1;
+  min-width: 0; /* let the field shrink so the row fits small phones */
   border: none;
   font-size: clamp(1rem, 1.4vw, 1.05rem);
   font-family: inherit;
@@ -3645,6 +3647,10 @@ html[data-header-state="hidden"] .collection-controls {
 
 .footer__newsletter-form input {
   flex: 1;
+  /* Text fields won't shrink below their built-in width by default; at 16px
+     (iOS no-zoom size) with wider fonts (Android/Linux) that pushed the
+     footer — and so the whole page — wider than 320px phones */
+  min-width: 0;
   padding: 0.65rem 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
   background: transparent;
