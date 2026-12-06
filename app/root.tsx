@@ -13,7 +13,9 @@ import {
   Link,
 } from 'react-router';
 import type {Route} from './+types/root';
-import favicon from '/TRENDSBYAFEEZ_LOGO.webp?url';
+// Files in /public are served from the site root. Newer Vite (security fix)
+// refuses `?url` imports of public files, so reference the path directly.
+const favicon = '/TRENDSBYAFEEZ_LOGO.webp';
 import {FOOTER_QUERY, HEADER_QUERY} from '~/lib/fragments';
 import {getAdminAccessToken, fetchAdminFiles} from '~/utils/shopify-admin.server';
 import resetStyles from '~/styles/reset.css?url';
