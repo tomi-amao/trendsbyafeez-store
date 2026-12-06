@@ -15,6 +15,7 @@ import {ProductPrice} from '~/components/ProductPrice';
 import {ProductForm} from '~/components/ProductForm';
 import {ProductItem} from '~/components/ProductItem';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
+import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
 import type {RecommendedProductsQuery} from 'storefrontapi.generated';
 
 type StoqPlanLike = {
@@ -473,7 +474,7 @@ export default function Product() {
     selectedOrFirstAvailableVariant: selectedVariant,
   });
 
-  const {title, descriptionHtml, vendor} = product;
+  const {title, descriptionHtml} = product;
   const preorderConfig = getVariantPreorderConfig(selectedVariant as any, stoqSellingPlans);
 
   // Collect all images for gallery
@@ -574,13 +575,16 @@ export default function Product() {
 
         {/* Product Info Sidebar */}
         <div className="product-info">
-          {vendor && <p className="product-info__vendor">{vendor}</p>}
           <h1 className="product-info__title">{title}</h1>
           <div className="product-info__price">
-            <ProductPrice
-              price={selectedVariant?.price}
-              compareAtPrice={selectedVariant?.compareAtPrice}
-            />
+            {showPriceOnRequest(isEnquireProduct(product.tags), selectedVariant?.price) ? (
+              <span>{PRICE_ON_REQUEST}</span>
+            ) : (
+              <ProductPrice
+                price={selectedVariant?.price}
+                compareAtPrice={selectedVariant?.compareAtPrice}
+              />
+            )}
             {/* {(() => {
               const inv = (product as any).totalInventory;
               return typeof inv === 'number' && inv > 0 && inv <= 5 ? (
@@ -597,6 +601,11 @@ export default function Product() {
             onSizeChartClick={() => setSizeChartOpen(true)}
             comingSoon={product.tags?.some((t: string) => t.toUpperCase() === 'COMING_SOON') ?? false}
             preorderConfig={preorderConfig}
+            enquire={
+              isEnquireProduct(product.tags)
+                ? {productTitle: title, productHandle: product.handle}
+                : undefined
+            }
           />
 
           {/* Horizontal Tabs (denimtears style) */}
@@ -608,17 +617,19 @@ export default function Product() {
               >
                 Details
               </button>
+              <span className="product-tabs-horizontal__sep" aria-hidden="true">·</span>
               <button
                 className={`product-tabs-horizontal__tab ${activeTab === 'shipping' ? 'product-tabs-horizontal__tab--active' : ''}`}
                 onClick={() => setActiveTab('shipping')}
               >
                 Shipping
               </button>
+              <span className="product-tabs-horizontal__sep" aria-hidden="true">·</span>
               <button
                 className={`product-tabs-horizontal__tab ${activeTab === 'returns' ? 'product-tabs-horizontal__tab--active' : ''}`}
                 onClick={() => setActiveTab('returns')}
               >
-                Returns & Exchanges
+                Returns
               </button>
             </div>
             <div className="product-tabs-horizontal__content">
@@ -701,7 +712,7 @@ export default function Product() {
         <div className="size-chart-overlay" onClick={() => setSizeChartOpen(false)}>
           <div className="size-chart-modal" onClick={(e) => e.stopPropagation()}>
             <div className="size-chart-modal__header">
-              <h3>Size Chart (CM)</h3>
+              <h3>Size Chart ({sizeChartUnitLabel(getSizeChart(product.handle).unit)})</h3>
               <button
                 className="size-chart-modal__close"
                 onClick={() => setSizeChartOpen(false)}
@@ -752,25 +763,30 @@ type SizeChartData = {
   unit: string;
 };
 
+/**
+ * Per-product size charts, keyed by product handle. Products not listed here
+ * show DEFAULT_SIZE_CHART. Measurements are flat ("half" = across one side).
+ */
 const SIZE_CHARTS: Record<string, SizeChartData> = {
-  'transit-cargo-pant-v2': {
-    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
-    unit: 'cm',
+  // Converted from cm (÷ 2.54), rounded to the nearest ¼ inch
+  'transit-cargo-pant-cch': {
+    sizes: ['S', 'M', 'L', 'XL', '2XL'],
+    unit: 'in',
     rows: [
-      {label: 'Total Length',             values: [107, 109.5, 112, 114.5, 117]},
-      {label: 'Inseam Length',            values: [79,  80.5,  82,  83.5,  85]},
-      {label: 'Half Waist',               values: [41,  43.5,  46,  48.5,  51]},
-      {label: 'Half Hip',                 values: [52.5, 55,   57.5, 60,   62.5]},
-      {label: 'Half Thigh',               values: [35,  36.25, 37.5, 38.75, 40]},
-      {label: 'Half Bottom',              values: [21.5, 22.5,  23.5, 24.5, 25.5]},
-      {label: 'Front Rise with Waistband',values: [29.5, 30.5,  31.5, 32.5, 33.5]},
-      {label: 'Back Rise with Waistband', values: [42.5, 43.5,  44.5, 45.5, 46.5]},
+      {label: 'Total Length',              values: ['42¼', '43', '44', '45', '46']},
+      {label: 'Inseam Length',             values: ['31', '31¾', '32¼', '32¾', '33½']},
+      {label: 'Half Waist',                values: ['16¼', '17¼', '18', '19', '20']},
+      {label: 'Half Hip',                  values: ['20¾', '21¾', '22¾', '23½', '24½']},
+      {label: 'Half Thigh',                values: ['13¾', '14¼', '14¾', '15¼', '15¾']},
+      {label: 'Half Bottom',               values: ['8½', '8¾', '9¼', '9¾', '10']},
+      {label: 'Front Rise with Waistband', values: ['11½', '12', '12½', '12¾', '13¼']},
+      {label: 'Back Rise with Waistband',  values: ['16¾', '17¼', '17½', '18', '18¼']},
     ],
   },
 };
 
 const DEFAULT_SIZE_CHART: SizeChartData = {
-  sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+  sizes: ['S', 'M', 'L', 'XL', '2XL'],
   unit: 'in',
   rows: [
     {label: 'Chest',  values: ['36–38', '38–40', '40–42', '42–44', '44–46']},
@@ -779,10 +795,20 @@ const DEFAULT_SIZE_CHART: SizeChartData = {
   ],
 };
 
+function getSizeChart(handle: string): SizeChartData {
+  return SIZE_CHARTS[handle] ?? DEFAULT_SIZE_CHART;
+}
+
+/** "in" -> "inches", "cm" -> "cm" — used in the heading and the note so they always agree. */
+function sizeChartUnitLabel(unit: string) {
+  return unit === 'in' ? 'inches' : unit;
+}
+
 function SizeChart({handle}: {handle: string}) {
-  const chart = SIZE_CHARTS[handle] ?? DEFAULT_SIZE_CHART;
+  const chart = getSizeChart(handle);
   return (
     <>
+      <div className="size-chart-table-wrap">
       <table className="size-chart-table">
         <thead>
           <tr>
@@ -799,8 +825,9 @@ function SizeChart({handle}: {handle: string}) {
           ))}
         </tbody>
       </table>
+      </div>
       <p className="size-chart-modal__note">
-        All measurements in {chart.unit}. Measurements are approximate — we recommend measuring your body and comparing with the chart above.
+        All measurements in {sizeChartUnitLabel(chart.unit)}. Measurements are approximate — we recommend measuring your body and comparing with the chart above.
       </p>
     </>
   );

@@ -69,7 +69,7 @@
     text-align: center; z-index: 50; pointer-events: none;
   }
   .cd-label {
-    font-size: 8px; letter-spacing: 0.30em; font-weight: 400;
+    font-size: 10px; letter-spacing: 0.30em; font-weight: 400;
     color: rgba(255,255,255,0.88); margin-bottom: 10px;
     font-family: 'Inter', system-ui, sans-serif; text-transform: uppercase;
   }
@@ -80,7 +80,7 @@
   }
   .flip-unit { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .flip-unit small {
-    font-size: 7px; letter-spacing: 0.14em; font-weight: 400;
+    font-size: 10px; letter-spacing: 0.14em; font-weight: 400;
     color: rgba(255,255,255,0.88); font-family: 'Inter', system-ui, sans-serif;
     text-transform: uppercase;
   }
@@ -133,6 +133,15 @@
     white-space: nowrap;
   }
   #email-bar button:hover { background: #fff; }
+
+  /* Phones: keep the email bar inside the screen and the countdown compact */
+  @media (max-width: 420px) {
+    #email-bar { width: calc(100vw - 32px); }
+    #email-bar input { width: auto; flex: 1; min-width: 0; }
+    .flip-card { width: 42px; height: 50px; }
+    .fc-face { font-size: 28px; }
+    .cd-sep { font-size: 20px; padding-bottom: 12px; }
+  }
 
   @keyframes barCollapse {
     0%   { transform: translateX(-50%) scaleX(1)    scaleY(1);   opacity: 1; }
@@ -212,6 +221,12 @@
 <div id="loader"><div id="loader-ring"></div><span>Loading globe…</span></div>
 <div id="tooltip"><div class="country-name"></div><div class="phrase"></div></div>
 <div id="hint">Click a highlighted country to fly there</div>
+<script>
+  // Touch screens: "Tap" instead of "Click"
+  if (window.matchMedia && window.matchMedia('(hover: none)').matches) {
+    document.getElementById('hint').textContent = 'Tap a highlighted country to fly there';
+  }
+</script>
 
 <div id="countdown">
   <div class="cd-label">Next Drop</div>
@@ -1286,10 +1301,17 @@ init().catch(err => {
 
     const sR   = getGlobeScreenR();
     const GAP  = 28;
-    const arcR = sR + GAP;
     const pcx  = canvas.width  / 2;
     const pcy  = canvas.height / 2;
     const fs   = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * 0.012));
+    // On phones the ring would otherwise run through the countdown / email bar
+    // or off the screen edges, so cap its radius to the free space.
+    let arcR = sR + GAP;
+    const cdBox = document.getElementById('countdown')?.getBoundingClientRect();
+    const ebBox = document.getElementById('email-bar')?.getBoundingClientRect();
+    if (cdBox && cdBox.height) arcR = Math.min(arcR, pcy - cdBox.bottom - fs - 10);
+    if (ebBox && ebBox.height) arcR = Math.min(arcR, ebBox.top - pcy - fs - 10);
+    arcR = Math.max(60, Math.min(arcR, pcx - fs - 8));
 
     ctx.save();
     ctx.globalAlpha  = globalAlpha;

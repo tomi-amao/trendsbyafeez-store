@@ -1,13 +1,25 @@
 /**
  * Contact Page — /pages/contact
  *
- * Editorial-style contact page with form and direct info.
- * The action handler records the submission; wire up an email
- * service (e.g. SendGrid, Resend) inside the `action` function
- * when ready.
+ * Editorial-style contact page with form and direct info. Messages are
+ * emailed to the shop via Resend (see app/utils/shop-email.server.ts for the
+ * RESEND_API_KEY / ENQUIRY_FROM_EMAIL / ENQUIRY_TO_EMAIL variables), with
+ * Reply-To set to the sender.
+ *
+ * Safeguards: cross-site posts are rejected, one-line fields are stripped of
+ * line breaks, a honeypot field drops simple bots, and every field is
+ * length-limited.
  */
 import type {Route} from './+types/pages.contact';
-import {Form, useActionData, useNavigation} from 'react-router';
+import {data, Form, Link, useActionData, useNavigation} from 'react-router';
+import {
+  EMAIL_RE,
+  isCrossSiteRequest,
+  isHoneypotFilled,
+  multiLine,
+  singleLine,
+} from '~/lib/form-safety';
+import {DEFAULT_SHOP_TO, sendShopEmail, type EmailDetail} from '~/utils/shop-email.server';
 
 export const meta: Route.MetaFunction = () => [
   {title: 'TRENDSBYAFEEZ | Contact'},
@@ -22,45 +34,55 @@ interface ActionData {
   error?: string;
 }
 
-export async function action({request}: Route.ActionArgs): Promise<ActionData> {
+const LIMITS = {name: 120, email: 200, subject: 200, message: 4000};
+const SEND_FAILED = `Sorry, we couldn't send your message. Please email us at ${DEFAULT_SHOP_TO}.`;
+
+export async function action({request, context}: Route.ActionArgs) {
+  if (isCrossSiteRequest(request)) {
+    return data<ActionData>({error: SEND_FAILED}, {status: 403});
+  }
+
   const formData = await request.formData();
-  const name = String(formData.get('name') ?? '').trim();
-  const email = String(formData.get('email') ?? '').trim();
-  const subject = String(formData.get('subject') ?? '').trim();
-  const message = String(formData.get('message') ?? '').trim();
 
-  // Basic server-side validation
+  // Honeypot: real visitors never see or fill this field. Pretend it worked.
+  if (isHoneypotFilled(formData)) {
+    return data<ActionData>({success: true});
+  }
+
+  const name = singleLine(formData, 'name', LIMITS.name);
+  const email = singleLine(formData, 'email', LIMITS.email).toLowerCase();
+  const subject = singleLine(formData, 'subject', LIMITS.subject);
+  const message = multiLine(formData, 'message', LIMITS.message);
+
   if (!name || !email || !message) {
-    return {error: 'Please fill in all required fields.'};
+    return data<ActionData>({error: 'Please fill in all required fields.'}, {status: 400});
+  }
+  if (!EMAIL_RE.test(email)) {
+    return data<ActionData>({error: 'Please enter a valid email address.'}, {status: 400});
   }
 
-  // Simple email format check
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return {error: 'Please enter a valid email address.'};
+  const details: EmailDetail[] = [
+    ['Name', name],
+    ['Email', email],
+    ...(subject ? ([['Subject', subject]] as EmailDetail[]) : []),
+  ];
+
+  const sent = await sendShopEmail(
+    ((context as any).env ?? {}) as Record<string, string | undefined>,
+    {
+      source: 'contact',
+      subject: `Contact: ${subject || 'No subject'} — ${name}`,
+      heading: 'New contact message',
+      replyTo: email,
+      details,
+      message,
+    },
+  );
+
+  if (!sent) {
+    return data<ActionData>({error: SEND_FAILED}, {status: 502});
   }
-
-  // ── Integrate your email service here ───────────────────────────
-  // Example using Resend, SendGrid, or Mailgun:
-  //
-  // await fetch('https://api.resend.com/emails', {
-  //   method: 'POST',
-  //   headers: {
-  //     Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-  //     'Content-Type': 'application/json',
-  //   },
-  //   body: JSON.stringify({
-  //     from: 'contact@trendsbyafeez.com',
-  //     to: 'hello@trendsbyafeez.com',
-  //     subject: `Contact: ${subject || 'No subject'} (from ${name})`,
-  //     text: `Name: ${name}\nEmail: ${email}\n\n${message}`,
-  //   }),
-  // });
-  // ────────────────────────────────────────────────────────────────
-
-  // Suppress unused-variable warnings until email service is wired up
-  void subject;
-
-  return {success: true};
+  return data<ActionData>({success: true});
 }
 
 export default function ContactPage() {
@@ -175,6 +197,14 @@ export default function ContactPage() {
             </div>
           ) : (
             <Form method="post" className="contact-form" noValidate>
+              {/* Honeypot — hidden from people, tempting to bots */}
+              <div className="contact-form__hp" aria-hidden="true">
+                <label>
+                  Website
+                  <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+                </label>
+              </div>
+
               <div className="contact-form__row contact-form__row--two">
                 <div className="contact-form__field">
                   <label className="contact-form__label" htmlFor="contact-name">
@@ -187,6 +217,7 @@ export default function ContactPage() {
                     type="text"
                     placeholder="Your name"
                     required
+                    maxLength={120}
                     autoComplete="name"
                   />
                 </div>
@@ -201,6 +232,7 @@ export default function ContactPage() {
                     type="email"
                     placeholder="your@email.com"
                     required
+                    maxLength={200}
                     autoComplete="email"
                   />
                 </div>
@@ -216,6 +248,7 @@ export default function ContactPage() {
                   name="subject"
                   type="text"
                   placeholder="Order enquiry, collaboration, general…"
+                  maxLength={200}
                   autoComplete="off"
                 />
               </div>
@@ -230,6 +263,7 @@ export default function ContactPage() {
                   name="message"
                   placeholder="Tell us how we can help…"
                   required
+                  maxLength={4000}
                 />
               </div>
 
@@ -263,6 +297,11 @@ export default function ContactPage() {
                   </svg>
                 )}
               </button>
+
+              <p className="contact-form__privacy">
+                We&apos;ll only use your details to reply to your message. See our{' '}
+                <Link to="/policies/privacy-policy">Privacy Policy</Link>.
+              </p>
             </Form>
           )}
         </div>

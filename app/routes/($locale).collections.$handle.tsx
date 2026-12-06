@@ -7,6 +7,12 @@ import type {ProductItemFragment} from 'storefrontapi.generated';
 import {Suspense, useState, useCallback} from 'react';
 import React from 'react';
 import {getAdminAccessToken, fetchAdminFiles} from '~/utils/shopify-admin.server';
+import {
+  readEditorialSettings,
+  weaveEditorial,
+  type EditorialImage,
+  type EditorialSettings,
+} from '~/lib/editorial';
 
 function isExcludedByTags(
   product: {tags?: string[] | null},
@@ -20,42 +26,39 @@ function isExcludedByTags(
   return excludedTagsUpper.some((excluded) => tagSet.has(excluded));
 }
 
-/* ─── Editorial Tile ─────────────────────────────────────────────── */
-interface EditorialImage {
-  id: string;
-  url: string;
-  alt: string | null;
-}
-
-interface EditorialConfig {
-  filenamePrefix: string;
-  link: string;
-  interval: number;
-}
-
-const EDITORIAL_COLLECTIONS: Record<string, EditorialConfig> = {
-  crowns: {
-    filenamePrefix: 'EDITORIAL_CROWN_',
-    link: '/collections/crowns',
-    interval: 4,
-  },
-  ss26: {
-    filenamePrefix: 'EDITORIAL_SS26_',
-    link: '/collections/og-ss26',
-    interval: 4,
-  },
-};
-
-function EditorialTile({image, editorialIndex, link}: {image: EditorialImage; editorialIndex: number; link: string}) {
+/* ─── Editorial Tile ───────────────────────────────────────────────
+   Editorial images are configured per collection with metafields in
+   Shopify admin — see app/lib/editorial.ts for the setup. */
+function EditorialTile({
+  image,
+  editorialIndex,
+  link,
+}: {
+  image: EditorialImage;
+  editorialIndex: number;
+  link: string | null;
+}) {
   const side = editorialIndex % 2 === 0 ? 'left' : 'right';
+  const className = `editorial-tile editorial-tile--${side}`;
+  const img = (
+    <Image
+      data={{url: image.url, altText: image.alt, id: image.id}}
+      className="editorial-tile__img"
+      loading="lazy"
+      sizes="(min-width: 768px) 25vw, 50vw"
+    />
+  );
+  if (!link) return <div className={className}>{img}</div>;
+  if (/^https?:\/\//i.test(link)) {
+    return (
+      <a href={link} className={className} target="_blank" rel="noopener noreferrer">
+        {img}
+      </a>
+    );
+  }
   return (
-    <Link to={link} className={`editorial-tile editorial-tile--${side}`} prefetch="none">
-      <Image
-        data={{url: image.url, altText: image.alt, id: image.id}}
-        className="editorial-tile__img"
-        loading="lazy"
-        sizes="(min-width: 768px) 25vw, 50vw"
-      />
+    <Link to={link} className={className} prefetch="none">
+      {img}
     </Link>
   );
 }
@@ -69,9 +72,15 @@ export const meta: Route.MetaFunction = ({
 };
 
 export async function loader(args: Route.LoaderArgs) {
-  const deferredData = loadDeferredData(args);
   const criticalData = await loadCriticalData(args);
-  return {...deferredData, ...criticalData};
+  const editorial = readEditorialSettings(criticalData.collection);
+  const deferredData = loadDeferredData(args, editorial);
+  return {
+    ...deferredData,
+    ...criticalData,
+    editorialInterval: editorial.interval,
+    editorialLink: editorial.link,
+  };
 }
 
 async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
@@ -118,37 +127,37 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
   return {collection, excludedTagsUpper};
 }
 
-function loadDeferredData({context, params}: Route.LoaderArgs) {
-  const handle = params.handle ?? '';
-  const editorialConfigEntry = Object.entries(EDITORIAL_COLLECTIONS).find(
-    ([key]) => handle.includes(key),
-  );
-
-  if (!editorialConfigEntry) {
-    return {editorialImages: Promise.resolve<EditorialImage[]>([]) as Promise<EditorialImage[]>};
+/**
+ * Editorial images: the collection's picked images if set; otherwise every
+ * image in Shopify Files whose name starts with its prefix (fetched without
+ * blocking the page); otherwise none.
+ */
+function loadDeferredData({context}: Route.LoaderArgs, editorial: EditorialSettings) {
+  if (editorial.pickedImages.length) {
+    return {editorialImages: Promise.resolve(editorial.pickedImages)};
   }
 
-  const [, editorialConfig] = editorialConfigEntry;
+  const prefix = editorial.filenamePrefix;
   const env = (context as any).env as Record<string, string | undefined>;
   const clientId = env?.SHOPIFY_CLIENT_ID;
   const clientSecret = env?.SHOPIFY_CLIENT_SECRET;
   const storeDomain = env?.PUBLIC_STORE_DOMAIN;
 
   const editorialImages: Promise<EditorialImage[]> =
-    clientId && clientSecret && storeDomain
+    prefix && clientId && clientSecret && storeDomain
       ? getAdminAccessToken(storeDomain, clientId, clientSecret)
           .then((token) =>
-            fetchAdminFiles(storeDomain, token, {
-              filenamePrefix: editorialConfig.filenamePrefix,
-              limit: 20,
-            }),
+            fetchAdminFiles(storeDomain, token, {filenamePrefix: prefix, limit: 20}),
           )
           .then((files) =>
             files
               .filter((f) => f.image !== null)
               .map((f) => ({id: f.id, url: f.image!.url, alt: f.alt})),
           )
-          .catch(() => [])
+          .catch((error: unknown) => {
+            console.error('[editorial] Could not load images for prefix', prefix, error);
+            return [];
+          })
       : Promise.resolve([]);
 
   return {editorialImages};
@@ -165,13 +174,8 @@ const SORT_OPTIONS = [
 ];
 
 export default function Collection() {
-  const {collection, editorialImages, excludedTagsUpper} = useLoaderData<typeof loader>();
-  const editorialConfig = Object.entries(EDITORIAL_COLLECTIONS).find(
-    ([key]) => collection.handle.includes(key),
-  )?.[1];
-  // hasEditorial is determined by whether an editorial config exists for this collection;
-  // the actual images resolve lazily via Await
-  const hasEditorial = !!editorialConfig;
+  const {collection, editorialImages, editorialInterval, editorialLink, excludedTagsUpper} =
+    useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [sortOpen, setSortOpen] = useState(false);
@@ -349,31 +353,12 @@ export default function Collection() {
                 >
                   <Await resolve={editorialImages}>
                     {(resolvedImages) => {
-                      type GridItem =
-                        | {type: 'product'; product: ProductItemFragment; index: number}
-                        | {type: 'editorial'; editorialIndex: number};
-
-                      const items: GridItem[] = [];
                       const hasImages = resolvedImages.length > 0;
-
-                      if (hasImages && editorialConfig) {
-                        const interval = editorialConfig.interval;
-                        let editorialCount = 0;
-                        nodes.forEach((product, index) => {
-                          if (index > 0 && index % interval === 0) {
-                            const productsRemaining = nodes.length - index;
-                            if (productsRemaining >= 1) {
-                              items.push({type: 'editorial', editorialIndex: editorialCount});
-                              editorialCount++;
-                            }
-                          }
-                          items.push({type: 'product', product, index});
-                        });
-                      } else {
-                        nodes.forEach((product, index) => {
-                          items.push({type: 'product', product, index});
-                        });
-                      }
+                      const items = weaveEditorial(
+                        nodes,
+                        resolvedImages.length,
+                        editorialInterval,
+                      );
 
                       return (
                         <div className={`products-grid${hasImages ? ' products-grid--editorial' : ''}`}>
@@ -384,7 +369,7 @@ export default function Collection() {
                                   key={`editorial-${item.editorialIndex}`}
                                   image={resolvedImages[item.editorialIndex % resolvedImages.length]}
                                   editorialIndex={item.editorialIndex}
-                                  link={editorialConfig?.link ?? '#'}
+                                  link={editorialLink}
                                 />
                               );
                             }
@@ -445,6 +430,12 @@ const PRODUCT_ITEM_FRAGMENT = `#graphql
     handle
     title
     tags
+    options(first: 5) {
+      name
+      optionValues {
+        name
+      }
+    }
     availableForSale
     totalInventory
     featuredImage {
@@ -493,6 +484,30 @@ const COLLECTION_QUERY = `#graphql
       handle
       title
       description
+      # Editorial tiles — see app/lib/editorial.ts
+      editorialImages: metafield(namespace: "custom", key: "editorial_images") {
+        references(first: 20) {
+          nodes {
+            __typename
+            ... on MediaImage {
+              id
+              image {
+                url
+                altText
+              }
+            }
+          }
+        }
+      }
+      editorialPrefix: metafield(namespace: "custom", key: "editorial_prefix") {
+        value
+      }
+      editorialInterval: metafield(namespace: "custom", key: "editorial_interval") {
+        value
+      }
+      editorialLink: metafield(namespace: "custom", key: "editorial_link") {
+        value
+      }
       image {
         id
         url

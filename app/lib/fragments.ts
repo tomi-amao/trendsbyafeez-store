@@ -224,6 +224,14 @@ export const HEADER_QUERY = `#graphql
     menu(handle: $headerMenuHandle) {
       ...Menu
     }
+    # A–Z fallback for the SHOP dropdown + footer Shop column (see app/lib/collections.ts)
+    collections(first: 30, sortKey: TITLE) {
+      nodes {
+        id
+        handle
+        title
+      }
+    }
   }
   ${MENU_FRAGMENT}
 ` as const;

@@ -9,6 +9,7 @@ import {
   type PredictiveSearchReturn,
   getEmptyPredictiveSearchResult,
 } from '~/lib/search';
+import {getHiddenProductTagsUpper, productHasHiddenTag} from '~/lib/hiddenTags';
 import type {
   RegularSearchQuery,
   PredictiveSearchQuery,
@@ -147,6 +148,7 @@ const SEARCH_PRODUCT_FRAGMENT = `#graphql
     handle
     id
     publishedAt
+    tags
     title
     trackingParameters
     vendor
@@ -299,6 +301,17 @@ async function regularSearch({
     throw new Error('No search data returned from Shopify API');
   }
 
+  // Remove products tagged with an EXCLUDED_PRODUCT_TAGS tag (e.g. DRAFT)
+  const hiddenTagsUpper = getHiddenProductTagsUpper((context as any).env);
+  if (hiddenTagsUpper.length && items.products) {
+    items.products = {
+      ...items.products,
+      nodes: items.products.nodes.filter(
+        (product) => !productHasHiddenTag(product, hiddenTagsUpper),
+      ),
+    };
+  }
+
   const total = Object.values(items).reduce(
     (acc: number, {nodes}: {nodes: Array<unknown>}) => acc + nodes.length,
     0,
@@ -366,6 +379,7 @@ const PREDICTIVE_SEARCH_PRODUCT_FRAGMENT = `#graphql
     id
     title
     handle
+    tags
     trackingParameters
     selectedOrFirstAvailableVariant(
       selectedOptions: []
@@ -454,6 +468,11 @@ async function predictiveSearch({
 
   if (!term) return {type, term, result: getEmptyPredictiveSearchResult()};
 
+  // When some products are hidden by tag, ask for a few extra so the dropdown
+  // still fills up after filtering (Shopify caps predictive search at 10).
+  const hiddenTagsUpper = getHiddenProductTagsUpper((context as any).env);
+  const queryLimit = hiddenTagsUpper.length ? Math.min(limit + 5, 10) : limit;
+
   // Predictively search articles, collections, pages, products, and queries (suggestions)
   const {
     predictiveSearch: items,
@@ -462,7 +481,7 @@ async function predictiveSearch({
     await storefront.query(PREDICTIVE_SEARCH_QUERY, {
       variables: {
         // customize search options as needed
-        limit,
+        limit: queryLimit,
         limitScope: 'EACH',
         term,
       },
@@ -479,10 +498,23 @@ async function predictiveSearch({
     throw new Error('No predictive search data returned from Shopify API');
   }
 
-  const total = Object.values(items).reduce(
+  // Remove products tagged with an EXCLUDED_PRODUCT_TAGS tag (e.g. DRAFT),
+  // then trim every list back to the limit the search form asked for.
+  const filteredItems = {
+    ...items,
+    articles: items.articles.slice(0, limit),
+    collections: items.collections.slice(0, limit),
+    pages: items.pages.slice(0, limit),
+    products: items.products
+      .filter((product) => !productHasHiddenTag(product, hiddenTagsUpper))
+      .slice(0, limit),
+    queries: items.queries.slice(0, limit),
+  };
+
+  const total = Object.values(filteredItems).reduce(
     (acc: number, item: Array<unknown>) => acc + item.length,
     0,
   );
 
-  return {type, term, result: {items, total}};
+  return {type, term, result: {items: filteredItems, total}};
 }
