@@ -9,6 +9,8 @@ import type {
 } from 'storefrontapi.generated';
 import {useVariantUrl} from '~/lib/variants';
 import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
+import {activeShipsFrom, shipsFromAttributes} from '~/lib/shipsFrom';
+import {ShipsFromNotice} from '~/components/ProductForm';
 
 interface QvImage {
   id?: string | null;
@@ -70,6 +72,8 @@ interface QuickViewProduct {
   id: string;
   title: string;
   handle: string;
+  /** custom.ships_from metafield (YYYY-MM-DD) */
+  shipsFrom?: {value?: string | null} | null;
   availableForSale: boolean;
   vendor?: string | null;
   featuredImage?: QvImage | null;
@@ -396,10 +400,14 @@ function QuickViewPanel({
   const preorderEstimatedShipText = formatEstimatedShipText(
     selectedPreorderConfig?.estimatedShipText,
   );
-  const preorderLineAttributes =
-    isPreorder && preorderEstimatedShipText
+  const shipsFromDate = activeShipsFrom(product?.shipsFrom?.value);
+  const qvLineAttributes = [
+    ...(isPreorder && preorderEstimatedShipText
       ? [{key: 'Estimated ship date', value: preorderEstimatedShipText}]
-      : undefined;
+      : []),
+    ...shipsFromAttributes(product?.shipsFrom?.value),
+  ];
+  const preorderLineAttributes = qvLineAttributes.length ? qvLineAttributes : undefined;
 
   const isVariantAvailable = selectedVariant?.availableForSale ?? false;
 
@@ -521,6 +529,7 @@ function QuickViewPanel({
                   <Money data={(selectedVariant?.price ?? product.priceRange.minVariantPrice) as any} />
                 )}
               </p>
+              {shipsFromDate && <ShipsFromNotice date={shipsFromDate} />}
               {isPreorder && preorderEstimatedShipText && (
                 <p className="quickview-panel__preorder-note">
                   Estimated ship date: {preorderEstimatedShipText}

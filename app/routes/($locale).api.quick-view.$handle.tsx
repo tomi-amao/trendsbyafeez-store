@@ -293,6 +293,9 @@ const QUICK_VIEW_QUERY = `#graphql
       id
       title
       handle
+      shipsFrom: metafield(namespace: "custom", key: "ships_from") {
+        value
+      }
       availableForSale
       vendor
       featuredImage {

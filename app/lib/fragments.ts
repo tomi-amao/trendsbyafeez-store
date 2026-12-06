@@ -48,6 +48,9 @@ export const CART_QUERY_FRAGMENT = `#graphql
           id
           vendor
           tags
+          shipsFrom: metafield(namespace: "custom", key: "ships_from") {
+            value
+          }
         }
         selectedOptions {
           name

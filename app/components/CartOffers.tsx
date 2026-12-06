@@ -8,6 +8,7 @@ import type {CartLine} from '~/components/CartLineItem';
 import {getCompleteTheSetOffer, type SetCounts} from '~/lib/completeTheSet';
 import {CCH_PAIR_SAVING} from '~/lib/cchPair';
 import {planCartOffers} from '~/lib/cartOfferPlan';
+import {shipsFromAttributes} from '~/lib/shipsFrom';
 import type {
   loader as cartOffersLoader,
   OfferProduct,
@@ -62,9 +63,11 @@ const firstAvailable = (product: OfferProduct) =>
 
 /** Line input with the variant details Hydrogen needs to show the item instantly. */
 function addLine(product: OfferProduct, variant: OfferVariant) {
+  const attributes = shipsFromAttributes(product.shipsFrom);
   return {
     merchandiseId: variant.id,
     quantity: 1,
+    ...(attributes.length ? {attributes} : {}),
     selectedVariant: {
       ...variant,
       image: product.image,

@@ -14,6 +14,7 @@ import {
   DURAG_BUNDLE_UNIT_PRICE,
   duragBundleTotal,
 } from '~/lib/duragBundle';
+import {activeShipsFrom, formatShipsFrom, shipsFromAttributes} from '~/lib/shipsFrom';
 import type {ProductFragment} from 'storefrontapi.generated';
 
 type PreorderConfig = {
@@ -84,6 +85,7 @@ export function ProductForm({
   preorderConfig,
   enquire,
   duragBundle = false,
+  shipsFrom,
 }: {
   productOptions: MappedProductOptions[];
   selectedVariant: ProductFragment['selectedOrFirstAvailableVariant'];
@@ -94,6 +96,8 @@ export function ProductForm({
   enquire?: {productTitle: string; productHandle: string};
   /** Set for products tagged `DURAG`: shows the buy-3+ bundle offer. */
   duragBundle?: boolean;
+  /** custom.ships_from metafield (YYYY-MM-DD): holds the whole order until that date. */
+  shipsFrom?: string | null;
 }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -136,10 +140,14 @@ export function ProductForm({
   const estimatedShipText = formatEstimatedShipText(
     preorderConfig?.estimatedShipText,
   );
-  const lineAttributes =
-    isPreorder && estimatedShipText
+  const shipsFromDate = activeShipsFrom(shipsFrom);
+  const allLineAttributes = [
+    ...(isPreorder && estimatedShipText
       ? [{key: 'Estimated ship date', value: estimatedShipText}]
-      : undefined;
+      : []),
+    ...shipsFromAttributes(shipsFrom),
+  ];
+  const lineAttributes = allLineAttributes.length ? allLineAttributes : undefined;
 
   return (
     <div className="product-form">
@@ -265,6 +273,8 @@ export function ProductForm({
         </div>
       )}
 
+      {shipsFromDate && <ShipsFromNotice date={shipsFromDate} />}
+
       <AddToCartButton
         className={isPreorder ? 'add-to-cart-button--preorder' : undefined}
         disabled={buttonDisabled}
@@ -312,6 +322,7 @@ export function ProductForm({
               {
                 merchandiseId: selectedVariant.id,
                 quantity: DURAG_BUNDLE_MIN_QTY,
+                ...(lineAttributes ? {attributes: lineAttributes} : {}),
                 selectedVariant,
               },
             ]}
@@ -370,6 +381,22 @@ function ProductOptionSwatch({
       }}
     >
       {!!image && <img src={image} alt={name} />}
+    </div>
+  );
+}
+
+/** Dispatch notice for products held back to a ships-from date. */
+export function ShipsFromNotice({date}: {date: string}) {
+  const label = formatShipsFrom(date);
+  return (
+    <div className="ships-from" role="note">
+      <p className="ships-from__title">
+        <Truck aria-hidden="true" className="ships-from__icon" size={14} weight="regular" />
+        <span>Ships from {label}</span>
+      </p>
+      <p className="ships-from__detail">
+        Orders including this item are dispatched together from {label}.
+      </p>
     </div>
   );
 }

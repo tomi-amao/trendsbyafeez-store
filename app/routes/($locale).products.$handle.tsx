@@ -614,6 +614,7 @@ export default function Product() {
                 : undefined
             }
             duragBundle={isDuragProduct(product)}
+            shipsFrom={product.shipsFrom?.value}
           />
 
           {/* Horizontal Tabs (denimtears style) */}
@@ -877,6 +878,9 @@ const PRODUCT_FRAGMENT = `#graphql
     descriptionHtml
     description
     tags
+    shipsFrom: metafield(namespace: "custom", key: "ships_from") {
+      value
+    }
     encodedVariantExistence
     encodedVariantAvailability
     totalInventory

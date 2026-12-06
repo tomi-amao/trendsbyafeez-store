@@ -17,6 +17,8 @@ export type OfferProduct = {
   title: string;
   handle: string;
   tags: string[];
+  /** Ships-from date (YYYY-MM-DD) from the custom.ships_from metafield, if set. */
+  shipsFrom: string | null;
   image: {
     id?: string | null;
     url: string;
@@ -32,6 +34,7 @@ type RawProduct = {
   title: string;
   handle: string;
   tags: string[];
+  shipsFrom?: {value?: string | null} | null;
   featuredImage?: OfferProduct['image'];
   variants: {nodes: OfferVariant[]};
 } | null;
@@ -45,6 +48,7 @@ function toOffer(product: RawProduct | undefined): OfferProduct | null {
     title: product.title,
     handle: product.handle,
     tags: product.tags,
+    shipsFrom: product.shipsFrom?.value ?? null,
     image: product.featuredImage ?? null,
     variants,
   };
@@ -84,6 +88,9 @@ const CART_OFFERS_QUERY = `#graphql
     title
     handle
     tags
+    shipsFrom: metafield(namespace: "custom", key: "ships_from") {
+      value
+    }
     featuredImage {
       id
       url
