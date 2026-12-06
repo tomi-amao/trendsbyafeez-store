@@ -3604,7 +3604,9 @@ html[data-header-state="hidden"] .collection-controls {
 
 .footer__grid {
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr), not 1fr: a plain 1fr column grows to its content's natural
+     width (e.g. the email field), which pushed the footer past 320px phones */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
   padding: clamp(3rem, 6vw, 5rem) clamp(1.5rem, 3vw, 2.5rem);
 }
@@ -3649,8 +3651,11 @@ html[data-header-state="hidden"] .collection-controls {
   flex: 1;
   /* Text fields won't shrink below their built-in width by default; at 16px
      (iOS no-zoom size) with wider fonts (Android/Linux) that pushed the
-     footer — and so the whole page — wider than 320px phones */
+     footer — and so the whole page — wider than 320px phones. width: 0 also
+     stops the field's natural width counting towards the footer's size;
+     flex: 1 then grows it to fill the row. */
   min-width: 0;
+  width: 0;
   padding: 0.65rem 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
   background: transparent;
