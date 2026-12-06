@@ -25,7 +25,10 @@ export function DuragBundleNudge({lines}: {lines: CartLine[]}) {
   const unitPrice = {amount: DURAG_BUNDLE_UNIT_PRICE, currencyCode};
 
   if (unlocked) {
-    if (!discountApplied) return null;
+    // While an add/update is in flight the line totals are stale, so the per-durag
+    // price would be wrong — wait for Shopify's response before confirming it
+    const updating = lines.some((line) => line.isOptimistic);
+    if (!discountApplied || updating) return null;
     return (
       <div className="cart-offer cart-offer--applied" role="status">
         <p className="cart-offer__title">

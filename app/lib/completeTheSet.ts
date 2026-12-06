@@ -1,15 +1,17 @@
 /**
- * "Complete the set" — offers for customers buying a cap (products tagged CROWN):
+ * "Complete the set" — offers for customers buying a cap (products tagged CROWN).
+ * Shopify's automatic discounts (verified against live carts):
  *
- *   cap + clip           → clip £5
- *   cap + durag          → durag £12
- *   cap + clip + durag   → clip £5, durag £10   (so the set is cap + £15)
+ *   cap + clip           → clip £5            (cap clip: buy a cap, £3 off a clip)
+ *   cap + durag          → durag £12          (buy a cap, £3 off a durag)
+ *   clip + durag         → durag £7, clip £8  (full set: buy a clip, £8 off a durag)
+ *   3+ durags            → £10 each           (durag bundle, see duragBundle.ts)
  *
- * One clip and one durag per cap. Durags also have their own 3+ bundle price
- * (see duragBundle.ts); each durag gets whichever price is lowest.
+ * So cap + clip + durag totals cap + £15. In Shopify each item can take part in only
+ * one "buy X get Y" deal, so a cap unlocks either a clip or a durag, and a clip used
+ * for the full set isn't discounted itself. Each durag gets whichever price is lowest.
  *
- * The prices are enforced by automatic discounts in Shopify Admin. This module only
- * drives the cart messaging, so keep these numbers in sync with those discounts.
+ * This module only drives the cart messaging; keep the numbers in sync with Shopify.
  */
 import {
   DURAG_BUNDLE_MIN_QTY,
@@ -23,8 +25,8 @@ export const CAP_CLIP_HANDLE = 'where-2-next-cap-clip';
 export const CLIP_WITH_CAP_PRICE = 5;
 /** Durag price when bought with a cap (GBP). */
 export const DURAG_WITH_CAP_PRICE = 12;
-/** Durag price when bought with a cap and a clip (GBP). */
-export const DURAG_FULL_SET_PRICE = 10;
+/** Discount on a durag bought with a clip — the "full set" (GBP). */
+export const FULL_SET_DURAG_DISCOUNT = 8;
 
 type SetLine = {
   quantity?: number | null;
@@ -56,27 +58,47 @@ export function countSetItems(lines: SetLine[] | null | undefined): SetCounts {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * How many caps the clips and durags need to get their cap prices: clips paired with
+ * a durag use the full-set deal instead, and 3+ durags use the bundle.
+ */
+export function capsNeededForSet(counts: SetCounts): number {
+  const fullSets = Math.min(counts.clips, counts.durags);
+  const loneClips = counts.clips - fullSets;
+  const loneDurags =
+    counts.durags >= DURAG_BUNDLE_MIN_QTY ? 0 : counts.durags - fullSets;
+  return loneClips + loneDurags;
+}
+
 /** What the clips and durags in a cart should cost once Shopify's discounts apply. */
 export function estimateSetCost(counts: SetCounts, list: ListPrices): number {
-  const discountedClips = Math.min(counts.clips, counts.caps);
-  const clipCost =
-    discountedClips * Math.min(CLIP_WITH_CAP_PRICE, list.clip) +
-    (counts.clips - discountedClips) * list.clip;
-
   const bundlePrice =
     counts.durags >= DURAG_BUNDLE_MIN_QTY
       ? Number(DURAG_BUNDLE_UNIT_PRICE)
       : Infinity;
   const duragPrice = (offer: number) => Math.min(list.durag, offer, bundlePrice);
-  const fullSets = Math.min(counts.caps, counts.clips, counts.durags);
-  const capOnly = Math.min(counts.caps, counts.durags) - fullSets;
-  const rest = counts.durags - fullSets - capOnly;
-  const duragCost =
-    fullSets * duragPrice(DURAG_FULL_SET_PRICE) +
-    capOnly * duragPrice(DURAG_WITH_CAP_PRICE) +
-    rest * duragPrice(Infinity);
 
-  return round2(clipCost + duragCost);
+  // Full sets: the clip unlocks the durag discount and stays full price
+  const fullSets = Math.min(counts.clips, counts.durags);
+  let cost =
+    fullSets * (list.clip + duragPrice(list.durag - FULL_SET_DURAG_DISCOUNT));
+
+  // Each cap then unlocks one remaining clip or durag
+  let capsLeft = counts.caps;
+  const loneClips = counts.clips - fullSets;
+  const capClips = Math.min(loneClips, capsLeft);
+  capsLeft -= capClips;
+  cost +=
+    capClips * Math.min(CLIP_WITH_CAP_PRICE, list.clip) +
+    (loneClips - capClips) * list.clip;
+
+  const loneDurags = counts.durags - fullSets;
+  const capDurags = Math.min(loneDurags, capsLeft);
+  cost +=
+    capDurags * duragPrice(DURAG_WITH_CAP_PRICE) +
+    (loneDurags - capDurags) * duragPrice(Infinity);
+
+  return round2(cost);
 }
 
 export type SetOfferItem = {

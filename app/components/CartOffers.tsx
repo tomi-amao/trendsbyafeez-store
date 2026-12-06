@@ -5,8 +5,9 @@ import type {CurrencyCode} from '@shopify/hydrogen/storefront-api-types';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {DuragBundleNudge} from '~/components/DuragBundleNudge';
 import type {CartLine} from '~/components/CartLineItem';
-import {countSetItems, getCompleteTheSetOffer} from '~/lib/completeTheSet';
-import {CCH_PAIR_SAVING, getCchPairOffer} from '~/lib/cchPair';
+import {getCompleteTheSetOffer, type SetCounts} from '~/lib/completeTheSet';
+import {CCH_PAIR_SAVING} from '~/lib/cchPair';
+import {planCartOffers} from '~/lib/cartOfferPlan';
 import type {
   loader as cartOffersLoader,
   OfferProduct,
@@ -14,16 +15,17 @@ import type {
 } from '~/routes/api.cart-offers';
 
 /**
- * All cart nudges, shown above the line items:
+ * All cart nudges, shown above the line items. A CCH cap can only get one cap deal
+ * in Shopify, so the pair and the set offers never both count the same cap.
  *  - CCH pair: cap or pant on its own → suggest the other half (£10 off the pair)
  *  - Complete the set: a cap → suggest the clip and durag at their with-cap prices
  *  - Durag bundle: 1–2 durags → suggest topping up to 3
  * Prices are applied by Shopify's automatic discounts; these cards only advertise them.
  */
 export function CartOffers({lines}: {lines: CartLine[]}) {
-  const counts = countSetItems(lines);
-  const cch = getCchPairOffer(lines);
-  const needsProducts = counts.caps > 0 || cch.suggest !== null;
+  // Only offer combinations Shopify will actually honour (see cartOfferPlan.ts)
+  const {setCounts: counts, cchSuggest} = planCartOffers(lines);
+  const needsProducts = counts.caps > 0 || cchSuggest !== null;
   const fetcher = useFetcher<typeof cartOffersLoader>();
 
   useEffect(() => {
@@ -37,10 +39,10 @@ export function CartOffers({lines}: {lines: CartLine[]}) {
 
   return (
     <div className="cart-offers">
-      {products && cch.suggest === 'pant' && products.cchPant && (
+      {products && cchSuggest === 'pant' && products.cchPant && (
         <CchPairCard product={products.cchPant} />
       )}
-      {products && cch.suggest === 'cap' && products.cchCap && (
+      {products && cchSuggest === 'cap' && products.cchCap && (
         <CchPairCard product={products.cchCap} />
       )}
       {products && counts.caps > 0 && (
@@ -85,7 +87,7 @@ function CompleteTheSetCard({
   clip,
   durag,
 }: {
-  counts: ReturnType<typeof countSetItems>;
+  counts: SetCounts;
   clip: OfferProduct | null;
   durag: OfferProduct | null;
 }) {
