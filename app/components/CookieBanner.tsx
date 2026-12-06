@@ -25,10 +25,13 @@ function readConsent(
   >,
 ): ConsentPrefs {
   const c = customerPrivacy.currentVisitorConsent();
+  // Shopify reports each choice as 'yes' | 'no' | '' (not booleans), so
+  // `=== true` always read as "not given". Accept 'yes' (and true, defensively).
+  const granted = (value: unknown) => value === 'yes' || value === true;
   return {
-    personalization: c.preferences === true,
-    marketing: c.marketing === true,
-    analytics: c.analytics === true,
+    personalization: granted(c.preferences),
+    marketing: granted(c.marketing),
+    analytics: granted(c.analytics),
   };
 }
 
