@@ -1414,7 +1414,9 @@ button.reset {
 }
 
 .collection-page-header__title {
-  font-size: clamp(2.5rem, 8vw, 5rem);
+  /* Min 28px so long words ("COLLECTIONS") fit a 320px phone */
+  font-size: clamp(1.75rem, 8vw, 5rem);
+  overflow-wrap: anywhere;
   font-weight: 200;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -2690,7 +2692,27 @@ html[data-header-state="hidden"] .collection-controls {
   /* Long labels ("Front Rise with Waistband") wrap instead of widening the table */
   .size-chart-table td:first-child {
     white-space: normal;
-    min-width: 6.5rem;
+    min-width: 5.5rem;
+  }
+}
+
+/* Very small phones: tighten further so all five sizes fit without scrolling */
+@media (max-width: 360px) {
+  .size-chart-modal__body {
+    padding: 0.85rem 0.75rem;
+  }
+
+  .size-chart-table {
+    font-size: 0.7rem;
+  }
+
+  .size-chart-table th,
+  .size-chart-table td {
+    padding: 0.45rem 0.2rem;
+  }
+
+  .size-chart-table td:first-child {
+    min-width: 5rem;
   }
 }
 
@@ -6061,7 +6083,7 @@ body:has(.gallery-page) > main {
 }
 
 .contact-page__eyebrow {
-  font-size: 0.52rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -6319,7 +6341,7 @@ body:has(.gallery-page) > main {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.55rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -6335,7 +6357,7 @@ body:has(.gallery-page) > main {
 }
 
 .policy-page__eyebrow {
-  font-size: 0.52rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -6458,7 +6480,7 @@ body:has(.gallery-page) > main {
 
 .shopify-policy__back {
   display: block;
-  font-size: 0.55rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -6594,7 +6616,7 @@ body:has(.gallery-page) > main {
 }
 
 .page-about__eyebrow {
-  font-size: 0.52rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.32em;
   text-transform: uppercase;
@@ -6689,7 +6711,7 @@ body:has(.gallery-page) > main {
 }
 
 .page-404__eyebrow {
-  font-size: 0.52rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.32em;
   text-transform: uppercase;
@@ -7385,12 +7407,22 @@ body:has(.gallery-page) > main {
 
 
 
-/* ─── Mobile: stop iOS zooming in when a form field is focused ─────
-   Safari zooms the page for any field with text under 16px. */
-@media (max-width: 767px) {
+/* ─── Touch screens: stop iOS zooming in when a form field is focused ─
+   Safari zooms the page for any field with text under 16px. Targets phones
+   and tablets in any orientation (a landscape phone is wider than 767px). */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='submit']):not([type='button']),
   textarea,
   select {
     font-size: 16px !important;
   }
+}
+
+/* Touch: bigger tap areas for small inline links (same look) */
+.contact-info__link,
+.contact-info__social-item a,
+.product-options__size-chart {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }
