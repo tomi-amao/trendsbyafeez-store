@@ -151,22 +151,26 @@ function loadDeferredData({context}: Route.LoaderArgs) {
   return {recommendedProducts, brandImage, newArrivals};
 }
 
-/* ─── Glyph Scramble CTA ───────────────────────────────────────── */
+/* ─── Glyph Scramble Intro ─────────────────────────────────────── */
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ@#!?/\\|';
 
-function ScrambleCta({
-  from,
-  to,
+/**
+ * Shows `text`, then scrambles it into random glyphs that dissolve left to right,
+ * and removes it. Purely decorative, so it's hidden from screen readers.
+ */
+function ScrambleOut({
+  text,
   speed = 2.4,
   delay = 1400,
 }: {
-  from: string;
-  to: string;
+  text: string;
   speed?: number;
   delay?: number;
 }) {
-  const [display, setDisplay] = useState(from);
+  const [display, setDisplay] = useState(text.replace(/ /g, '\u2002'));
+  const [gone, setGone] = useState(false);
   useEffect(() => {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let progress = 0;
     let lastTime = 0;
     let raf: number;
@@ -177,15 +181,18 @@ function ScrambleCta({
       lastTime = now;
       progress = Math.min(1, progress + dt * speed);
       let out = '';
-      for (let i = 0; i < to.length; i++) {
-        if (to[i] === ' ') { out += '\u2002'; continue; }
-        out += progress > i / to.length ? to[i] : rand();
+      for (let i = 0; i < text.length; i++) {
+        // Keep each character's slot so the line doesn't shift as it dissolves
+        if (text[i] === ' ' || progress > (i + 1) / text.length) out += '\u2002';
+        else out += rand();
       }
       setDisplay(out);
       if (progress < 1) raf = requestAnimationFrame(tick);
+      else setGone(true);
     }
     const timer = setTimeout(() => {
-      raf = requestAnimationFrame(tick);
+      if (reduceMotion) setGone(true);
+      else raf = requestAnimationFrame(tick);
     }, delay);
     return () => {
       clearTimeout(timer);
@@ -193,7 +200,12 @@ function ScrambleCta({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <span className="hero__cta-text">{display}</span>;
+  if (gone) return null;
+  return (
+    <p className="hero__intro" aria-hidden="true">
+      {display}
+    </p>
+  );
 }
 
 /* ─── Scroll Reveal Hook ───────────────────────────────────────── */
@@ -351,13 +363,7 @@ function HeroSection({
 
       <div className="hero__overlay" />
       <div className="hero__content">
-        <Link
-          to={`/collections/${collection.handle}`}
-          className="hero__shop"
-          prefetch="intent"
-        >
-          <ScrambleCta from="IF YOU SAW ME" to="SHOP" delay={1400} />
-        </Link>
+        <ScrambleOut text="IF YOU SAW ME" delay={1400} />
       </div>
     </section>
   );
