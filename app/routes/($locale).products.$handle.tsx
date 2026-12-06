@@ -2,6 +2,12 @@ import {redirect, useLoaderData, Await, Link} from 'react-router';
 import type {Route} from './+types/products.$handle';
 import {Suspense, useState, useRef, useCallback, useEffect} from 'react';
 import {
+  formatSizeValue,
+  getSizeChart,
+  sizeChartUnitLabel,
+  type SizeUnit,
+} from '~/lib/sizeCharts';
+import {
   getSelectedProductOptions,
   Analytics,
   useOptimisticVariant,
@@ -13,8 +19,10 @@ import {
 } from '@shopify/hydrogen';
 import {ProductPrice} from '~/components/ProductPrice';
 import {ProductForm} from '~/components/ProductForm';
+import {isDuragProduct} from '~/lib/duragBundle';
 import {ProductItem} from '~/components/ProductItem';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
+import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
 import type {RecommendedProductsQuery} from 'storefrontapi.generated';
 
 type StoqPlanLike = {
@@ -473,7 +481,7 @@ export default function Product() {
     selectedOrFirstAvailableVariant: selectedVariant,
   });
 
-  const {title, descriptionHtml, vendor} = product;
+  const {title, descriptionHtml} = product;
   const preorderConfig = getVariantPreorderConfig(selectedVariant as any, stoqSellingPlans);
 
   // Collect all images for gallery
@@ -574,13 +582,16 @@ export default function Product() {
 
         {/* Product Info Sidebar */}
         <div className="product-info">
-          {vendor && <p className="product-info__vendor">{vendor}</p>}
           <h1 className="product-info__title">{title}</h1>
           <div className="product-info__price">
-            <ProductPrice
-              price={selectedVariant?.price}
-              compareAtPrice={selectedVariant?.compareAtPrice}
-            />
+            {showPriceOnRequest(isEnquireProduct(product.tags), selectedVariant?.price) ? (
+              <span>{PRICE_ON_REQUEST}</span>
+            ) : (
+              <ProductPrice
+                price={selectedVariant?.price}
+                compareAtPrice={selectedVariant?.compareAtPrice}
+              />
+            )}
             {/* {(() => {
               const inv = (product as any).totalInventory;
               return typeof inv === 'number' && inv > 0 && inv <= 5 ? (
@@ -597,6 +608,13 @@ export default function Product() {
             onSizeChartClick={() => setSizeChartOpen(true)}
             comingSoon={product.tags?.some((t: string) => t.toUpperCase() === 'COMING_SOON') ?? false}
             preorderConfig={preorderConfig}
+            enquire={
+              isEnquireProduct(product.tags)
+                ? {productTitle: title, productHandle: product.handle}
+                : undefined
+            }
+            duragBundle={isDuragProduct(product)}
+            shipsFrom={product.shipsFrom?.value}
           />
 
           {/* Horizontal Tabs (denimtears style) */}
@@ -608,17 +626,19 @@ export default function Product() {
               >
                 Details
               </button>
+              <span className="product-tabs-horizontal__sep" aria-hidden="true">·</span>
               <button
                 className={`product-tabs-horizontal__tab ${activeTab === 'shipping' ? 'product-tabs-horizontal__tab--active' : ''}`}
                 onClick={() => setActiveTab('shipping')}
               >
                 Shipping
               </button>
+              <span className="product-tabs-horizontal__sep" aria-hidden="true">·</span>
               <button
                 className={`product-tabs-horizontal__tab ${activeTab === 'returns' ? 'product-tabs-horizontal__tab--active' : ''}`}
                 onClick={() => setActiveTab('returns')}
               >
-                Returns & Exchanges
+                Returns
               </button>
             </div>
             <div className="product-tabs-horizontal__content">
@@ -698,23 +718,10 @@ export default function Product() {
 
       {/* Size Chart Modal */}
       {sizeChartOpen && (
-        <div className="size-chart-overlay" onClick={() => setSizeChartOpen(false)}>
-          <div className="size-chart-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="size-chart-modal__header">
-              <h3>Size Chart (CM)</h3>
-              <button
-                className="size-chart-modal__close"
-                onClick={() => setSizeChartOpen(false)}
-                aria-label="Close size chart"
-              >
-                &times;
-              </button>
-            </div>
-            <div className="size-chart-modal__body">
-              <SizeChart handle={product.handle} />
-            </div>
-          </div>
-        </div>
+        <SizeChartModal
+          handle={product.handle}
+          onClose={() => setSizeChartOpen(false)}
+        />
       )}
 
       {/* You May Also Like */}
@@ -746,63 +753,70 @@ export default function Product() {
 }
 
 /* ─── Size Charts ──────────────────────────────────────────────── */
-type SizeChartData = {
-  sizes: string[];
-  rows: { label: string; values: (string | number)[] }[];
-  unit: string;
-};
+function SizeChartModal({handle, onClose}: {handle: string; onClose: () => void}) {
+  const chart = getSizeChart(handle);
+  // cm charts open in cm and can be switched to inches; others show as written
+  const canToggle = chart.unit === 'cm';
+  const [unit, setUnit] = useState<SizeUnit>(chart.unit);
 
-const SIZE_CHARTS: Record<string, SizeChartData> = {
-  'transit-cargo-pant-v2': {
-    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
-    unit: 'cm',
-    rows: [
-      {label: 'Total Length',             values: [107, 109.5, 112, 114.5, 117]},
-      {label: 'Inseam Length',            values: [79,  80.5,  82,  83.5,  85]},
-      {label: 'Half Waist',               values: [41,  43.5,  46,  48.5,  51]},
-      {label: 'Half Hip',                 values: [52.5, 55,   57.5, 60,   62.5]},
-      {label: 'Half Thigh',               values: [35,  36.25, 37.5, 38.75, 40]},
-      {label: 'Half Bottom',              values: [21.5, 22.5,  23.5, 24.5, 25.5]},
-      {label: 'Front Rise with Waistband',values: [29.5, 30.5,  31.5, 32.5, 33.5]},
-      {label: 'Back Rise with Waistband', values: [42.5, 43.5,  44.5, 45.5, 46.5]},
-    ],
-  },
-};
-
-const DEFAULT_SIZE_CHART: SizeChartData = {
-  sizes: ['S', 'M', 'L', 'XL', 'XXL'],
-  unit: 'in',
-  rows: [
-    {label: 'Chest',  values: ['36–38', '38–40', '40–42', '42–44', '44–46']},
-    {label: 'Waist',  values: ['28–30', '30–32', '32–34', '34–36', '36–38']},
-    {label: 'Length', values: [27, 28, 29, 30, 31]},
-  ],
-};
-
-function SizeChart({handle}: {handle: string}) {
-  const chart = SIZE_CHARTS[handle] ?? DEFAULT_SIZE_CHART;
   return (
-    <>
-      <table className="size-chart-table">
-        <thead>
-          <tr>
-            <th></th>
-            {chart.sizes.map((s) => <th key={s}>{s}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {chart.rows.map((row) => (
-            <tr key={row.label}>
-              <td>{row.label}</td>
-              {row.values.map((v, i) => <td key={i}>{v}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="size-chart-modal__note">
-        All measurements in {chart.unit}. Measurements are approximate — we recommend measuring your body and comparing with the chart above.
-      </p>
-    </>
+    <div className="size-chart-overlay" onClick={onClose}>
+      <div className="size-chart-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="size-chart-modal__header">
+          <h3>Size Chart ({sizeChartUnitLabel(unit)})</h3>
+          <div className="size-chart-modal__actions">
+            {canToggle && (
+              <div className="size-chart-units" role="group" aria-label="Units">
+                {(['cm', 'in'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    className="size-chart-units__btn"
+                    aria-pressed={unit === u}
+                    onClick={() => setUnit(u)}
+                  >
+                    {u === 'cm' ? 'CM' : 'IN'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              className="size-chart-modal__close"
+              onClick={onClose}
+              aria-label="Close size chart"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+        <div className="size-chart-modal__body">
+          <div className="size-chart-table-wrap">
+            <table className="size-chart-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  {chart.sizes.map((s) => <th key={s}>{s}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {chart.rows.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    {row.values.map((v, i) => (
+                      <td key={i}>{formatSizeValue(v, chart.unit, unit)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="size-chart-modal__note">
+            All measurements in {sizeChartUnitLabel(unit)}
+            {unit !== chart.unit ? ' (converted from cm, to the nearest ¼ inch)' : ''}. Measurements are approximate — we recommend measuring your body and comparing with the chart above.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -864,6 +878,9 @@ const PRODUCT_FRAGMENT = `#graphql
     descriptionHtml
     description
     tags
+    shipsFrom: metafield(namespace: "custom", key: "ships_from") {
+      value
+    }
     encodedVariantExistence
     encodedVariantAvailability
     totalInventory

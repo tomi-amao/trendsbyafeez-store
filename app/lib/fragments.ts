@@ -47,6 +47,10 @@ export const CART_QUERY_FRAGMENT = `#graphql
           title
           id
           vendor
+          tags
+          shipsFrom: metafield(namespace: "custom", key: "ships_from") {
+            value
+          }
         }
         selectedOptions {
           name
@@ -223,6 +227,14 @@ export const HEADER_QUERY = `#graphql
     }
     menu(handle: $headerMenuHandle) {
       ...Menu
+    }
+    # A–Z fallback for the SHOP dropdown + footer Shop column (see app/lib/collections.ts)
+    collections(first: 30, sortKey: TITLE) {
+      nodes {
+        id
+        handle
+        title
+      }
     }
   }
   ${MENU_FRAGMENT}

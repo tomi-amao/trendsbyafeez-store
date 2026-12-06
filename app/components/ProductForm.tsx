@@ -1,4 +1,4 @@
-import {Link, useNavigate} from 'react-router';
+import {Link, useNavigate, useSearchParams} from 'react-router';
 import {type MappedProductOptions} from '@shopify/hydrogen';
 import type {
   Maybe,
@@ -6,7 +6,15 @@ import type {
 } from '@shopify/hydrogen/storefront-api-types';
 import {Truck} from '@phosphor-icons/react';
 import {AddToCartButton} from './AddToCartButton';
+import {EnquireForm} from './EnquireForm';
 import {useAside} from './Aside';
+import {Money} from '@shopify/hydrogen';
+import {
+  DURAG_BUNDLE_MIN_QTY,
+  DURAG_BUNDLE_UNIT_PRICE,
+  duragBundleTotal,
+} from '~/lib/duragBundle';
+import {activeShipsFrom, formatShipsFrom, shipsFromAttributes} from '~/lib/shipsFrom';
 import type {ProductFragment} from 'storefrontapi.generated';
 
 type PreorderConfig = {
@@ -75,14 +83,24 @@ export function ProductForm({
   onSizeChartClick,
   comingSoon = false,
   preorderConfig,
+  enquire,
+  duragBundle = false,
+  shipsFrom,
 }: {
   productOptions: MappedProductOptions[];
   selectedVariant: ProductFragment['selectedOrFirstAvailableVariant'];
   onSizeChartClick?: () => void;
   comingSoon?: boolean;
   preorderConfig?: PreorderConfig;
+  /** Set for products tagged `enquire`: shows the Enquire form instead of Add to cart. */
+  enquire?: {productTitle: string; productHandle: string};
+  /** Set for products tagged `DURAG`: shows the buy-3+ bundle offer. */
+  duragBundle?: boolean;
+  /** custom.ships_from metafield (YYYY-MM-DD): holds the whole order until that date. */
+  shipsFrom?: string | null;
 }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const {open} = useAside();
 
   // Check if any size option is selected
@@ -122,10 +140,14 @@ export function ProductForm({
   const estimatedShipText = formatEstimatedShipText(
     preorderConfig?.estimatedShipText,
   );
-  const lineAttributes =
-    isPreorder && estimatedShipText
+  const shipsFromDate = activeShipsFrom(shipsFrom);
+  const allLineAttributes = [
+    ...(isPreorder && estimatedShipText
       ? [{key: 'Estimated ship date', value: estimatedShipText}]
-      : undefined;
+      : []),
+    ...shipsFromAttributes(shipsFrom),
+  ];
+  const lineAttributes = allLineAttributes.length ? allLineAttributes : undefined;
 
   return (
     <div className="product-form">
@@ -207,6 +229,16 @@ export function ProductForm({
         );
       })}
 
+      {enquire ? (
+        <EnquireForm
+          productTitle={enquire.productTitle}
+          productHandle={enquire.productHandle}
+          variantId={selectedVariant?.id}
+          variantTitle={selectedVariant?.title}
+          defaultOpen={searchParams.has('enquire')}
+        />
+      ) : (
+      <>
       {isPreorder && (
         <div className="product-preorder" aria-live="polite">
           {preorderConfig?.badgeText && (
@@ -241,6 +273,8 @@ export function ProductForm({
         </div>
       )}
 
+      {shipsFromDate && <ShipsFromNotice date={shipsFromDate} />}
+
       <AddToCartButton
         className={isPreorder ? 'add-to-cart-button--preorder' : undefined}
         disabled={buttonDisabled}
@@ -265,6 +299,47 @@ export function ProductForm({
       >
         {buttonLabel}
       </AddToCartButton>
+
+      {duragBundle && !isPreorder && selectedVariant?.availableForSale && (
+        <div className="durag-bundle">
+          <p className="durag-bundle__note">
+            Buy {DURAG_BUNDLE_MIN_QTY} or more:{' '}
+            <Money
+              data={{
+                amount: DURAG_BUNDLE_UNIT_PRICE,
+                currencyCode: selectedVariant.price.currencyCode,
+              }}
+              as="span"
+            />{' '}
+            each
+          </p>
+          <AddToCartButton
+            className="durag-bundle__add"
+            onClick={() => {
+              open('cart');
+            }}
+            lines={[
+              {
+                merchandiseId: selectedVariant.id,
+                quantity: DURAG_BUNDLE_MIN_QTY,
+                ...(lineAttributes ? {attributes: lineAttributes} : {}),
+                selectedVariant,
+              },
+            ]}
+          >
+            Add {DURAG_BUNDLE_MIN_QTY} for{' '}
+            <Money
+              data={{
+                amount: duragBundleTotal(),
+                currencyCode: selectedVariant.price.currencyCode,
+              }}
+              as="span"
+            />
+          </AddToCartButton>
+        </div>
+      )}
+      </>
+      )}
     </div>
   );
 }
@@ -306,6 +381,22 @@ function ProductOptionSwatch({
       }}
     >
       {!!image && <img src={image} alt={name} />}
+    </div>
+  );
+}
+
+/** Dispatch notice for products held back to a ships-from date. */
+export function ShipsFromNotice({date}: {date: string}) {
+  const label = formatShipsFrom(date);
+  return (
+    <div className="ships-from" role="note">
+      <p className="ships-from__title">
+        <Truck aria-hidden="true" className="ships-from__icon" size={14} weight="regular" />
+        <span>Ships from {label}</span>
+      </p>
+      <p className="ships-from__detail">
+        Orders including this item are dispatched together from {label}.
+      </p>
     </div>
   );
 }

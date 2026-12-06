@@ -1,6 +1,7 @@
 import {Suspense} from 'react';
 import {Await, NavLink, useFetcher} from 'react-router';
 import type {FooterQuery, HeaderQuery} from 'storefrontapi.generated';
+import {getShopNavLinks} from '~/lib/collections';
 
 interface FooterProps {
   footer: Promise<FooterQuery | null>;
@@ -95,11 +96,17 @@ export function Footer({
                       All Collections
                     </NavLink>
                   </li>
-                  <li>
-                    <NavLink prefetch="intent" to="/collections/all">
-                      New Arrivals
-                    </NavLink>
-                  </li>
+                  {/* Same list and order as the header's SHOP dropdown */}
+                  {getShopNavLinks(header.menu, header.collections?.nodes, {
+                    publicStoreDomain,
+                    primaryDomainUrl: header.shop.primaryDomain.url,
+                  }).map((link) => (
+                    <li key={link.id}>
+                      <NavLink prefetch="intent" to={link.to}>
+                        {link.title}
+                      </NavLink>
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="footer__col">

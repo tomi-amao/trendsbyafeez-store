@@ -36,6 +36,8 @@ export default async function handleRequest(
       'https://cdn.jsdelivr.net',
     ],
     workerSrc: ["'self'", 'blob:'],
+    styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.shopify.com', 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'https://cdn.shopify.com', 'https://fonts.gstatic.com'],
   });
 
   const body = await renderToReadableStream(
