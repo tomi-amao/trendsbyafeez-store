@@ -4,6 +4,7 @@ import type {CartApiQueryFragment} from 'storefrontapi.generated';
 import {useAside} from '~/components/Aside';
 import {CartLineItem, type CartLine} from '~/components/CartLineItem';
 import {CartSummary} from './CartSummary';
+import {CapClipUpsell} from './CapClipUpsell';
 
 export type CartLayout = 'page' | 'aside';
 
@@ -73,6 +74,7 @@ export function CartMain({layout, cart: originalCart}: CartMainProps) {
               );
             })}
           </ul>
+          {cartHasItems && <CapClipUpsell lines={cart?.lines?.nodes ?? []} />}
         </div>
         {cartHasItems && <CartSummary cart={cart} layout={layout} />}
       </div>
