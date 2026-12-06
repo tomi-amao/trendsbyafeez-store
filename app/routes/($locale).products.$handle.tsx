@@ -2,6 +2,12 @@ import {redirect, useLoaderData, Await, Link} from 'react-router';
 import type {Route} from './+types/products.$handle';
 import {Suspense, useState, useRef, useCallback, useEffect} from 'react';
 import {
+  formatSizeValue,
+  getSizeChart,
+  sizeChartUnitLabel,
+  type SizeUnit,
+} from '~/lib/sizeCharts';
+import {
   getSelectedProductOptions,
   Analytics,
   useOptimisticVariant,
@@ -711,23 +717,10 @@ export default function Product() {
 
       {/* Size Chart Modal */}
       {sizeChartOpen && (
-        <div className="size-chart-overlay" onClick={() => setSizeChartOpen(false)}>
-          <div className="size-chart-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="size-chart-modal__header">
-              <h3>Size Chart ({sizeChartUnitLabel(getSizeChart(product.handle).unit)})</h3>
-              <button
-                className="size-chart-modal__close"
-                onClick={() => setSizeChartOpen(false)}
-                aria-label="Close size chart"
-              >
-                &times;
-              </button>
-            </div>
-            <div className="size-chart-modal__body">
-              <SizeChart handle={product.handle} />
-            </div>
-          </div>
-        </div>
+        <SizeChartModal
+          handle={product.handle}
+          onClose={() => setSizeChartOpen(false)}
+        />
       )}
 
       {/* You May Also Like */}
@@ -759,79 +752,70 @@ export default function Product() {
 }
 
 /* ─── Size Charts ──────────────────────────────────────────────── */
-type SizeChartData = {
-  sizes: string[];
-  rows: { label: string; values: (string | number)[] }[];
-  unit: string;
-};
-
-/**
- * Per-product size charts, keyed by product handle. Products not listed here
- * show DEFAULT_SIZE_CHART. Measurements are flat ("half" = across one side).
- */
-const SIZE_CHARTS: Record<string, SizeChartData> = {
-  // Converted from cm (÷ 2.54), rounded to the nearest ¼ inch
-  'transit-cargo-pant-cch': {
-    sizes: ['S', 'M', 'L', 'XL', '2XL'],
-    unit: 'in',
-    rows: [
-      {label: 'Total Length',              values: ['42¼', '43', '44', '45', '46']},
-      {label: 'Inseam Length',             values: ['31', '31¾', '32¼', '32¾', '33½']},
-      {label: 'Half Waist',                values: ['16¼', '17¼', '18', '19', '20']},
-      {label: 'Half Hip',                  values: ['20¾', '21¾', '22¾', '23½', '24½']},
-      {label: 'Half Thigh',                values: ['13¾', '14¼', '14¾', '15¼', '15¾']},
-      {label: 'Half Bottom',               values: ['8½', '8¾', '9¼', '9¾', '10']},
-      {label: 'Front Rise with Waistband', values: ['11½', '12', '12½', '12¾', '13¼']},
-      {label: 'Back Rise with Waistband',  values: ['16¾', '17¼', '17½', '18', '18¼']},
-    ],
-  },
-};
-
-const DEFAULT_SIZE_CHART: SizeChartData = {
-  sizes: ['S', 'M', 'L', 'XL', '2XL'],
-  unit: 'in',
-  rows: [
-    {label: 'Chest',  values: ['36–38', '38–40', '40–42', '42–44', '44–46']},
-    {label: 'Waist',  values: ['28–30', '30–32', '32–34', '34–36', '36–38']},
-    {label: 'Length', values: [27, 28, 29, 30, 31]},
-  ],
-};
-
-function getSizeChart(handle: string): SizeChartData {
-  return SIZE_CHARTS[handle] ?? DEFAULT_SIZE_CHART;
-}
-
-/** "in" -> "inches", "cm" -> "cm" — used in the heading and the note so they always agree. */
-function sizeChartUnitLabel(unit: string) {
-  return unit === 'in' ? 'inches' : unit;
-}
-
-function SizeChart({handle}: {handle: string}) {
+function SizeChartModal({handle, onClose}: {handle: string; onClose: () => void}) {
   const chart = getSizeChart(handle);
+  // cm charts open in cm and can be switched to inches; others show as written
+  const canToggle = chart.unit === 'cm';
+  const [unit, setUnit] = useState<SizeUnit>(chart.unit);
+
   return (
-    <>
-      <div className="size-chart-table-wrap">
-      <table className="size-chart-table">
-        <thead>
-          <tr>
-            <th></th>
-            {chart.sizes.map((s) => <th key={s}>{s}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {chart.rows.map((row) => (
-            <tr key={row.label}>
-              <td>{row.label}</td>
-              {row.values.map((v, i) => <td key={i}>{v}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="size-chart-overlay" onClick={onClose}>
+      <div className="size-chart-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="size-chart-modal__header">
+          <h3>Size Chart ({sizeChartUnitLabel(unit)})</h3>
+          <div className="size-chart-modal__actions">
+            {canToggle && (
+              <div className="size-chart-units" role="group" aria-label="Units">
+                {(['cm', 'in'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    className="size-chart-units__btn"
+                    aria-pressed={unit === u}
+                    onClick={() => setUnit(u)}
+                  >
+                    {u === 'cm' ? 'CM' : 'IN'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              className="size-chart-modal__close"
+              onClick={onClose}
+              aria-label="Close size chart"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+        <div className="size-chart-modal__body">
+          <div className="size-chart-table-wrap">
+            <table className="size-chart-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  {chart.sizes.map((s) => <th key={s}>{s}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {chart.rows.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    {row.values.map((v, i) => (
+                      <td key={i}>{formatSizeValue(v, chart.unit, unit)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="size-chart-modal__note">
+            All measurements in {sizeChartUnitLabel(unit)}
+            {unit !== chart.unit ? ' (converted from cm, to the nearest ¼ inch)' : ''}. Measurements are approximate — we recommend measuring your body and comparing with the chart above.
+          </p>
+        </div>
       </div>
-      <p className="size-chart-modal__note">
-        All measurements in {sizeChartUnitLabel(chart.unit)}. Measurements are approximate — we recommend measuring your body and comparing with the chart above.
-      </p>
-    </>
+    </div>
   );
 }
 
