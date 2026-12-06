@@ -7,3 +7,9 @@ node_modules
 .env
 .shopify
 .react-router
+
+# Playwright e2e output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

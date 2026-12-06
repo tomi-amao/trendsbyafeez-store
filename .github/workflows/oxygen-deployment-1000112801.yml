@@ -36,6 +36,29 @@ jobs:
         run: npm ci
 
       - name: Build and Publish to Oxygen
-        run: npx shopify hydrogen deploy
+        id: deploy
+        # --auth-bypass-token writes the deployment URL + a short-lived token to
+        # h2_deploy_log.json so the e2e tests can reach the private deployment
+        run: npx shopify hydrogen deploy --auth-bypass-token --auth-bypass-token-duration=1
         env:
           SHOPIFY_HYDROGEN_DEPLOYMENT_TOKEN: ${{ secrets.OXYGEN_DEPLOYMENT_TOKEN_1000112801 }}
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Mobile end-to-end tests
+        # Runs the layout + touch interaction suite (tests/e2e) against the
+        # deployment that was just published. Forms are opened, never submitted.
+        run: |
+          export E2E_BASE_URL=$(jq -r '.url' h2_deploy_log.json)
+          export OXYGEN_AUTH_BYPASS_TOKEN=$(jq -r '.authBypassToken' h2_deploy_log.json)
+          echo "Testing $E2E_BASE_URL"
+          npm run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
