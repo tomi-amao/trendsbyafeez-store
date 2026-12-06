@@ -18,7 +18,7 @@ import type {
 /**
  * All cart nudges, shown above the line items. A CCH cap can only get one cap deal
  * in Shopify, so the pair and the set offers never both count the same cap.
- *  - CCH pair: cap or pant on its own → suggest the other half (£10 off the pair)
+ *  - CCH pair: cap or pant on its own → suggest the other half (£5 off the pair)
  *  - Complete the set: a cap → suggest the clip and durag at their with-cap prices
  *  - Durag bundle: 1–2 durags → suggest topping up to 3
  * Prices are applied by Shopify's automatic discounts; these cards only advertise them.
