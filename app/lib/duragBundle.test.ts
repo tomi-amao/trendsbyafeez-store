@@ -29,9 +29,9 @@ describe('isDuragProduct', () => {
 });
 
 describe('duragBundleTotal', () => {
-  it('prices the bundle at £11 each', () => {
-    expect(duragBundleTotal()).toBe('33.00');
-    expect(duragBundleTotal(4)).toBe('44.00');
+  it('prices the bundle at £10 each', () => {
+    expect(duragBundleTotal()).toBe('30.00');
+    expect(duragBundleTotal(4)).toBe('40.00');
   });
 });
 
@@ -43,6 +43,7 @@ describe('getDuragBundleProgress', () => {
       unlocked: false,
       discountApplied: false,
       variantId: null,
+      paidPerUnit: 0,
     });
     expect(getDuragBundleProgress(undefined).count).toBe(0);
   });
@@ -65,8 +66,9 @@ describe('getDuragBundleProgress', () => {
 
   it('only flags the discount as applied when Shopify has reduced the total', () => {
     expect(getDuragBundleProgress([durag(3)]).discountApplied).toBe(false);
-    expect(getDuragBundleProgress([durag(3, '15.0', '33.0')]).discountApplied).toBe(
+    expect(getDuragBundleProgress([durag(3, '15.0', '30.0')]).discountApplied).toBe(
       true,
     );
+    expect(getDuragBundleProgress([durag(3, '15.0', '33.0')]).paidPerUnit).toBe(11);
   });
 });
