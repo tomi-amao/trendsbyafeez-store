@@ -365,6 +365,13 @@ function HeroSection({
       <div className="hero__content">
         <ScrambleOut text="IF YOU SAW ME" delay={1400} />
       </div>
+      {/* The whole hero image is the shop button */}
+      <Link
+        to={`/collections/${NEW_ARRIVALS_HANDLE}`}
+        className="hero__link"
+        prefetch="intent"
+        aria-label="Shop new arrivals"
+      />
     </section>
   );
 }

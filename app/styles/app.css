@@ -738,6 +738,19 @@ button.reset {
   pointer-events: none;
 }
 
+/* Full-cover link: tapping anywhere on the hero opens New Arrivals (header stays above) */
+.hero__link {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: pointer;
+}
+
+.hero__link:focus-visible {
+  outline: 2px solid var(--color-light);
+  outline-offset: -8px;
+}
+
 .hero__content {
   position: absolute;
   bottom: 0;
