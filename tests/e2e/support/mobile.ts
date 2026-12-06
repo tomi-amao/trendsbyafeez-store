@@ -105,7 +105,30 @@ export async function collectLayoutIssues(page: Page, deviceWidth: number): Prom
 
     // 1. Page must not be wider than the device
     const scrollWidth = document.documentElement.scrollWidth;
-    if (scrollWidth > W + 1) issues.pageWiderThanScreen.push(`page is ${scrollWidth}px wide on a ${W}px screen`);
+    if (scrollWidth > W + 1) {
+      const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+      issues.pageWiderThanScreen.push(
+        `page is ${scrollWidth}px wide on a ${W}px screen (innerWidth ${window.innerWidth}, scrollbar ${scrollbar}px)`,
+      );
+      // Name the culprits: deepest visible elements past the right edge that
+      // aren't inside a scrolling/clipping container or a closed drawer
+      const clipped = (el: Element) => {
+        for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) {
+          if (getComputedStyle(q).overflowX !== 'visible') return true;
+        }
+        return false;
+      };
+      const culprits = [...document.querySelectorAll('body *')].filter((el) => {
+        if (el.closest('.overlay:not(.expanded)') || hidden(el) || clipped(el)) return false;
+        const r = el.getBoundingClientRect();
+        if (!r.width || r.right <= W + 1) return false;
+        return ![...el.children].some((c) => c.getBoundingClientRect().right > W + 1);
+      });
+      for (const el of culprits.slice(0, 5)) {
+        const r = el.getBoundingClientRect();
+        issues.pageWiderThanScreen.push(`  caused by ${describe(el)} (right edge ${Math.round(r.right)}px, ${Math.round(r.width)}px wide)`);
+      }
+    }
 
     // 2. Header groups must not collide
     const rect = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
