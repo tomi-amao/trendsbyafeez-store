@@ -46,6 +46,10 @@ export default defineConfig({
     baseURL,
     // Locally use the installed Chrome (no browser download); CI installs Chromium
     channel: isCI ? undefined : 'chrome',
+    // Phones use overlay scrollbars that take no space. Linux Chromium (CI)
+    // otherwise reserves ~8px for a classic scrollbar, making every
+    // full-width element 8px too wide at 320px — a test artifact, not a bug.
+    launchOptions: {args: ['--hide-scrollbars']},
     extraHTTPHeaders: bypassToken ? {'oxygen-auth-bypass-token': bypassToken} : undefined,
     // No traces in CI: they record request headers, which would put the Oxygen
     // bypass token into the uploaded report. Failure screenshots are kept.
