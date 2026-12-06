@@ -1,15 +1,17 @@
 /**
- * CCH pair — £10 off when INCOGNITO CROWN 'CAMO CCH' and TRANSIT CARGO PANT CCH are
- * in the same cart (one saving per cap + pant pair).
+ * CCH pair — £5 off when INCOGNITO CROWN 'CAMO CCH' and TRANSIT CARGO PANT CCH are
+ * in the same cart.
  *
- * The saving is enforced by an automatic "Buy X Get Y" discount in Shopify Admin
- * (buy the cap, get £10 off the pant). Keep CCH_PAIR_SAVING in sync with it.
+ * Enforced in Shopify Admin by an automatic "Amount off products" discount: £5 once
+ * per order on those two products, with a minimum spend equal to cap + pant
+ * (currently £50 + £100 = £150). If either price changes, update that minimum too.
+ * Keep CCH_PAIR_SAVING in sync with the discount value.
  */
 
 export const CCH_CAP_HANDLE = 'incognito-crown-camo-cch';
 export const CCH_PANT_HANDLE = 'transit-cargo-pant-cch';
 /** Saving on the pair (GBP), taken off the pant. */
-export const CCH_PAIR_SAVING = 10;
+export const CCH_PAIR_SAVING = 5;
 
 type PairLine = {
   quantity?: number | null;
