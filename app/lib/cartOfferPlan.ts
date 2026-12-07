@@ -2,15 +2,15 @@
  * Decides which cart offers to show so we never advertise a combination Shopify
  * won't honour.
  *
- * Shopify lets each item take part in only one cap deal: a CCH cap that gets the
- * CCH pair saving can't also unlock the clip/durag prices, and vice versa (verified
- * against live carts). So:
- *  - each CCH cap paired with a pant is "used" and doesn't count towards the set offers
- *  - the pant is only suggested for a CCH cap that isn't needed for a clip/durag deal
+ * Shopify lets each item take part in only one "buy X get Y" deal: a cap that gets
+ * the pant-pair saving can't also unlock the clip/durag prices, and vice versa
+ * (verified against live carts). So:
+ *  - each cap paired with a pant is "used" and doesn't count towards the set offers
+ *  - the pant is only suggested for a cap that isn't needed for a clip/durag deal
  *    (a clip + durag pair doesn't need a cap: the clip unlocks the full-set price)
  */
 import {capsNeededForSet, countSetItems, type SetCounts} from './completeTheSet';
-import {getCchPairOffer, type CchPairOffer} from './cchPair';
+import {getPantPairOffer, type PantPairOffer} from './pantPair';
 
 type PlanLine = {
   quantity?: number | null;
@@ -20,29 +20,27 @@ type PlanLine = {
 };
 
 export type CartOfferPlan = {
-  /** Counts for the "complete the set" offers, excluding caps used by the CCH pair. */
+  /** Counts for the "complete the set" offers, excluding caps used by the pant pair. */
   setCounts: SetCounts;
-  /** Which half of the CCH pair to suggest, if any. */
-  cchSuggest: CchPairOffer['suggest'];
+  /** Which half of the pant pair to suggest, if any. */
+  pairSuggest: PantPairOffer['suggest'];
 };
 
 export function planCartOffers(
   lines: PlanLine[] | null | undefined,
 ): CartOfferPlan {
   const counts = countSetItems(lines);
-  const cch = getCchPairOffer(lines);
+  const pair = getPantPairOffer(lines);
 
-  const pairs = Math.min(cch.caps, cch.pants);
+  const pairs = Math.min(pair.caps, pair.pants);
   const setCounts = {...counts, caps: Math.max(0, counts.caps - pairs)};
 
-  let cchSuggest = cch.suggest;
-  if (cchSuggest === 'pant') {
-    // Other caps take the clip/durag deals first; a CCH cap is only needed if they run out
-    const otherCaps = counts.caps - cch.caps;
-    const cchCapsNeededForSet = Math.max(0, capsNeededForSet(counts) - otherCaps);
-    const freeCchCaps = cch.caps - cch.pants - cchCapsNeededForSet;
-    if (freeCchCaps <= 0) cchSuggest = null;
+  let pairSuggest = pair.suggest;
+  if (pairSuggest === 'pant') {
+    // Only suggest the pant for a cap that isn't already paired or needed for a clip/durag
+    const freeCaps = pair.caps - pair.pants - capsNeededForSet(counts);
+    if (freeCaps <= 0) pairSuggest = null;
   }
 
-  return {setCounts, cchSuggest};
+  return {setCounts, pairSuggest};
 }

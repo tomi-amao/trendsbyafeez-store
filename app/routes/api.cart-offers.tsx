@@ -1,7 +1,7 @@
 import {data, type LoaderFunctionArgs} from 'react-router';
 import type {MoneyV2} from '@shopify/hydrogen/storefront-api-types';
-import {CAP_CLIP_HANDLE} from '~/lib/completeTheSet';
-import {CCH_CAP_HANDLE, CCH_PANT_HANDLE} from '~/lib/cchPair';
+import {CAP_CLIP_HANDLE, CAP_TAG} from '~/lib/completeTheSet';
+import {PAIR_PANT_HANDLE} from '~/lib/pantPair';
 import {DURAG_TAG} from '~/lib/duragBundle';
 
 export type OfferVariant = {
@@ -54,15 +54,18 @@ function toOffer(product: RawProduct | undefined): OfferProduct | null {
   };
 }
 
-/** Products the cart offers can suggest (cap clip, durag, CCH pair). */
+/** Products the cart offers can suggest (cap clip, durag, cargo pant, in-stock caps). */
+/** At most this many caps are offered next to a lone pant. */
+const MAX_PAIR_CAPS = 4;
+
 export async function loader({context}: LoaderFunctionArgs) {
   const {storefront} = context;
   try {
     const result = await storefront.query(CART_OFFERS_QUERY, {
       variables: {
         clip: CAP_CLIP_HANDLE,
-        cchCap: CCH_CAP_HANDLE,
-        cchPant: CCH_PANT_HANDLE,
+        pant: PAIR_PANT_HANDLE,
+        capQuery: `tag:${CAP_TAG}`,
         duragQuery: `tag:${DURAG_TAG}`,
       },
       cache: storefront.CacheShort(),
@@ -73,12 +76,20 @@ export async function loader({context}: LoaderFunctionArgs) {
     return data({
       clip: toOffer(result.clip),
       durag,
-      cchCap: toOffer(result.cchCap),
-      cchPant: toOffer(result.cchPant),
+      pant: toOffer(result.pant),
+      caps: result.caps.nodes
+        .map(toOffer)
+        .filter((p: OfferProduct | null): p is OfferProduct => p !== null)
+        .slice(0, MAX_PAIR_CAPS),
     });
   } catch (error) {
     console.error('[api.cart-offers]', error);
-    return data({clip: null, durag: null, cchCap: null, cchPant: null});
+    return data({
+      clip: null,
+      durag: null,
+      pant: null,
+      caps: [] as OfferProduct[],
+    });
   }
 }
 
@@ -116,8 +127,8 @@ const CART_OFFERS_QUERY = `#graphql
   }
   query CartOffers(
     $clip: String!
-    $cchCap: String!
-    $cchPant: String!
+    $pant: String!
+    $capQuery: String!
     $duragQuery: String!
     $country: CountryCode
     $language: LanguageCode
@@ -125,11 +136,13 @@ const CART_OFFERS_QUERY = `#graphql
     clip: product(handle: $clip) {
       ...CartOfferProduct
     }
-    cchCap: product(handle: $cchCap) {
+    pant: product(handle: $pant) {
       ...CartOfferProduct
     }
-    cchPant: product(handle: $cchPant) {
-      ...CartOfferProduct
+    caps: products(first: 10, query: $capQuery, sortKey: BEST_SELLING) {
+      nodes {
+        ...CartOfferProduct
+      }
     }
     durags: products(first: 5, query: $duragQuery) {
       nodes {
