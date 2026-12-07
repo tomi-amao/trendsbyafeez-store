@@ -6,7 +6,7 @@ import {AddToCartButton} from '~/components/AddToCartButton';
 import {DuragBundleNudge} from '~/components/DuragBundleNudge';
 import type {CartLine} from '~/components/CartLineItem';
 import {getCompleteTheSetOffer, type SetCounts} from '~/lib/completeTheSet';
-import {CCH_PAIR_SAVING} from '~/lib/cchPair';
+import {PAIR_SAVING} from '~/lib/pantPair';
 import {planCartOffers} from '~/lib/cartOfferPlan';
 import {shipsFromAttributes} from '~/lib/shipsFrom';
 import type {
@@ -16,17 +16,18 @@ import type {
 } from '~/routes/api.cart-offers';
 
 /**
- * All cart nudges, shown above the line items. A CCH cap can only get one cap deal
- * in Shopify, so the pair and the set offers never both count the same cap.
- *  - CCH pair: cap or pant on its own → suggest the other half (£5 off the pair)
+ * All cart nudges, shown above the line items. A cap can only get one cap deal in
+ * Shopify, so the pair and the set offers never both count the same cap.
+ *  - Pant pair: any cap without the cargo pant → suggest the pant; the pant without
+ *    a cap → list the in-stock caps (£5 off the cap)
  *  - Complete the set: a cap → suggest the clip and durag at their with-cap prices
  *  - Durag bundle: 1–2 durags → suggest topping up to 3
  * Prices are applied by Shopify's automatic discounts; these cards only advertise them.
  */
 export function CartOffers({lines}: {lines: CartLine[]}) {
   // Only offer combinations Shopify will actually honour (see cartOfferPlan.ts)
-  const {setCounts: counts, cchSuggest} = planCartOffers(lines);
-  const needsProducts = counts.caps > 0 || cchSuggest !== null;
+  const {setCounts: counts, pairSuggest} = planCartOffers(lines);
+  const needsProducts = counts.caps > 0 || pairSuggest !== null;
   const fetcher = useFetcher<typeof cartOffersLoader>();
 
   useEffect(() => {
@@ -40,11 +41,11 @@ export function CartOffers({lines}: {lines: CartLine[]}) {
 
   return (
     <div className="cart-offers">
-      {products && cchSuggest === 'pant' && products.cchPant && (
-        <CchPairCard product={products.cchPant} />
+      {products && pairSuggest === 'pant' && products.pant && (
+        <PairPantCard product={products.pant} />
       )}
-      {products && cchSuggest === 'cap' && products.cchCap && (
-        <CchPairCard product={products.cchCap} />
+      {products && pairSuggest === 'cap' && products.caps.length > 0 && (
+        <PairCapsCard caps={products.caps} />
       )}
       {products && counts.caps > 0 && (
         <CompleteTheSetCard
@@ -138,39 +139,50 @@ function CompleteTheSetCard({
   );
 }
 
-function CchPairCard({product}: {product: OfferProduct}) {
+/** Price line for a pair item: what adding it adds to the total, with the list price struck. */
+function PairPrice({variant}: {variant: OfferVariant}) {
+  const currencyCode = variant.price.currencyCode;
+  return (
+    <p className="cart-offer__price">
+      <span>
+        +
+        <Money
+          data={money(Number(variant.price.amount) - PAIR_SAVING, currencyCode)}
+          as="span"
+        />
+      </span>
+      <s className="cart-offer__was">
+        <Money data={variant.price} as="span" />
+      </s>
+    </p>
+  );
+}
+
+function PairEyebrow({currencyCode, text}: {currencyCode: CurrencyCode; text: string}) {
+  return (
+    <p className="cart-offer__eyebrow">
+      {text} · save <Money data={money(PAIR_SAVING, currencyCode)} as="span" />
+    </p>
+  );
+}
+
+/** A cap is in the cart: suggest the cargo pant, with one-tap size buttons. */
+function PairPantCard({product}: {product: OfferProduct}) {
   const variant = firstAvailable(product);
   if (!variant) return null;
-  const currencyCode = variant.price.currencyCode;
   const hasSizes = product.variants.length > 1;
 
   return (
-    <div className="cart-offer cart-offer--stacked" role="group" aria-label="CCH pair offer">
-      <p className="cart-offer__eyebrow">
-        Wear it as a pair · save <Money data={money(CCH_PAIR_SAVING, currencyCode)} as="span" />
-      </p>
+    <div className="cart-offer cart-offer--stacked" role="group" aria-label="Cap and pant pair offer">
+      <PairEyebrow currencyCode={variant.price.currencyCode} text="Wear it as a pair" />
       <div className="cart-offer__row">
         <OfferThumb product={product} />
         <div className="cart-offer__body">
           <p className="cart-offer__name">{product.title}</p>
-          <p className="cart-offer__price">
-            <span>
-              +
-              <Money
-                data={money(Number(variant.price.amount) - CCH_PAIR_SAVING, currencyCode)}
-                as="span"
-              />
-            </span>
-            <s className="cart-offer__was">
-              <Money data={variant.price} as="span" />
-            </s>
-          </p>
+          <PairPrice variant={variant} />
         </div>
         {!hasSizes && (
-          <AddToCartButton
-            className="cart-offer__add"
-            lines={[addLine(product, variant)]}
-          >
+          <AddToCartButton className="cart-offer__add" lines={[addLine(product, variant)]}>
             Add
           </AddToCartButton>
         )}
@@ -189,6 +201,35 @@ function CchPairCard({product}: {product: OfferProduct}) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The pant is in the cart: offer any in-stock cap at the pair price. */
+function PairCapsCard({caps}: {caps: OfferProduct[]}) {
+  const rows = caps
+    .map((product) => ({product, variant: firstAvailable(product)}))
+    .filter((row): row is {product: OfferProduct; variant: OfferVariant} => !!row.variant);
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="cart-offer cart-offer--stacked" role="group" aria-label="Cap and pant pair offer">
+      <PairEyebrow
+        currencyCode={rows[0].variant.price.currencyCode}
+        text="Add any cap"
+      />
+      {rows.map(({product, variant}) => (
+        <div className="cart-offer__row" key={variant.id}>
+          <OfferThumb product={product} />
+          <div className="cart-offer__body">
+            <p className="cart-offer__name">{product.title}</p>
+            <PairPrice variant={variant} />
+          </div>
+          <AddToCartButton className="cart-offer__add" lines={[addLine(product, variant)]}>
+            Add
+          </AddToCartButton>
+        </div>
+      ))}
     </div>
   );
 }
