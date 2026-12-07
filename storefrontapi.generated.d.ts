@@ -1667,8 +1667,8 @@ export type CartOfferProductFragment = Pick<
 
 export type CartOffersQueryVariables = StorefrontAPI.Exact<{
   clip: StorefrontAPI.Scalars['String']['input'];
-  cchCap: StorefrontAPI.Scalars['String']['input'];
-  cchPant: StorefrontAPI.Scalars['String']['input'];
+  pant: StorefrontAPI.Scalars['String']['input'];
+  capQuery: StorefrontAPI.Scalars['String']['input'];
   duragQuery: StorefrontAPI.Scalars['String']['input'];
   country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
   language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
@@ -1696,7 +1696,7 @@ export type CartOffersQuery = {
       };
     }
   >;
-  cchCap?: StorefrontAPI.Maybe<
+  pant?: StorefrontAPI.Maybe<
     Pick<StorefrontAPI.Product, 'id' | 'title' | 'handle' | 'tags'> & {
       shipsFrom?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
       featuredImage?: StorefrontAPI.Maybe<
@@ -1717,27 +1717,32 @@ export type CartOffersQuery = {
       };
     }
   >;
-  cchPant?: StorefrontAPI.Maybe<
-    Pick<StorefrontAPI.Product, 'id' | 'title' | 'handle' | 'tags'> & {
-      shipsFrom?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
-      featuredImage?: StorefrontAPI.Maybe<
-        Pick<StorefrontAPI.Image, 'id' | 'url' | 'altText' | 'width' | 'height'>
-      >;
-      variants: {
-        nodes: Array<
+  caps: {
+    nodes: Array<
+      Pick<StorefrontAPI.Product, 'id' | 'title' | 'handle' | 'tags'> & {
+        shipsFrom?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Metafield, 'value'>>;
+        featuredImage?: StorefrontAPI.Maybe<
           Pick<
-            StorefrontAPI.ProductVariant,
-            'id' | 'title' | 'availableForSale'
-          > & {
-            price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
-            selectedOptions: Array<
-              Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
-            >;
-          }
+            StorefrontAPI.Image,
+            'id' | 'url' | 'altText' | 'width' | 'height'
+          >
         >;
-      };
-    }
-  >;
+        variants: {
+          nodes: Array<
+            Pick<
+              StorefrontAPI.ProductVariant,
+              'id' | 'title' | 'availableForSale'
+            > & {
+              price: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+              selectedOptions: Array<
+                Pick<StorefrontAPI.SelectedOption, 'name' | 'value'>
+              >;
+            }
+          >;
+        };
+      }
+    >;
+  };
   durags: {
     nodes: Array<
       Pick<StorefrontAPI.Product, 'id' | 'title' | 'handle' | 'tags'> & {
@@ -1859,7 +1864,7 @@ interface GeneratedQueryTypes {
     return: PredictiveSearchQuery;
     variables: PredictiveSearchQueryVariables;
   };
-  '#graphql\n  fragment CartOfferProduct on Product {\n    id\n    title\n    handle\n    tags\n    shipsFrom: metafield(namespace: "custom", key: "ships_from") {\n      value\n    }\n    featuredImage {\n      id\n      url\n      altText\n      width\n      height\n    }\n    variants(first: 20) {\n      nodes {\n        id\n        title\n        availableForSale\n        price {\n          amount\n          currencyCode\n        }\n        selectedOptions {\n          name\n          value\n        }\n      }\n    }\n  }\n  query CartOffers(\n    $clip: String!\n    $cchCap: String!\n    $cchPant: String!\n    $duragQuery: String!\n    $country: CountryCode\n    $language: LanguageCode\n  ) @inContext(country: $country, language: $language) {\n    clip: product(handle: $clip) {\n      ...CartOfferProduct\n    }\n    cchCap: product(handle: $cchCap) {\n      ...CartOfferProduct\n    }\n    cchPant: product(handle: $cchPant) {\n      ...CartOfferProduct\n    }\n    durags: products(first: 5, query: $duragQuery) {\n      nodes {\n        ...CartOfferProduct\n      }\n    }\n  }\n': {
+  '#graphql\n  fragment CartOfferProduct on Product {\n    id\n    title\n    handle\n    tags\n    shipsFrom: metafield(namespace: "custom", key: "ships_from") {\n      value\n    }\n    featuredImage {\n      id\n      url\n      altText\n      width\n      height\n    }\n    variants(first: 20) {\n      nodes {\n        id\n        title\n        availableForSale\n        price {\n          amount\n          currencyCode\n        }\n        selectedOptions {\n          name\n          value\n        }\n      }\n    }\n  }\n  query CartOffers(\n    $clip: String!\n    $pant: String!\n    $capQuery: String!\n    $duragQuery: String!\n    $country: CountryCode\n    $language: LanguageCode\n  ) @inContext(country: $country, language: $language) {\n    clip: product(handle: $clip) {\n      ...CartOfferProduct\n    }\n    pant: product(handle: $pant) {\n      ...CartOfferProduct\n    }\n    caps: products(first: 10, query: $capQuery, sortKey: BEST_SELLING) {\n      nodes {\n        ...CartOfferProduct\n      }\n    }\n    durags: products(first: 5, query: $duragQuery) {\n      nodes {\n        ...CartOfferProduct\n      }\n    }\n  }\n': {
     return: CartOffersQuery;
     variables: CartOffersQueryVariables;
   };

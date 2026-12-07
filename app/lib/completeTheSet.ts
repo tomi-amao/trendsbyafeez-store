@@ -38,7 +38,8 @@ type SetLine = {
 export type SetCounts = {caps: number; clips: number; durags: number};
 export type ListPrices = {clip: number; durag: number};
 
-function isCap(product: {handle?: string | null; tags?: string[] | null}) {
+/** A cap for the cap deals: any product tagged CROWN (the clip is excluded). */
+export function isCap(product: {handle?: string | null; tags?: string[] | null}) {
   if (product.handle === CAP_CLIP_HANDLE) return false;
   return (product.tags ?? []).some((tag) => tag.toUpperCase() === CAP_TAG);
 }
