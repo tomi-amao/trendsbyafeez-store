@@ -1,6 +1,8 @@
 import type {CartLineUpdateInput} from '@shopify/hydrogen/storefront-api-types';
 import type {CartLayout, LineItemChildrenMap} from '~/components/CartMain';
-import {CartForm, Image, type OptimisticCartLine} from '@shopify/hydrogen';
+import {CartForm, Image, Money, type OptimisticCartLine} from '@shopify/hydrogen';
+import {Tag} from '@phosphor-icons/react';
+import {getLineDiscounts} from '~/lib/cartLineDiscounts';
 import {useVariantUrl} from '~/lib/variants';
 import {Link} from 'react-router';
 import {ProductPrice} from './ProductPrice';
@@ -31,6 +33,8 @@ export function CartLineItem({
   );
   const lineItemUrl = useVariantUrl(product.handle, selectedOptions);
   const {close} = useAside();
+  const {original, discounts} = getLineDiscounts(line);
+  const currencyCode = line?.cost?.totalAmount?.currencyCode ?? 'GBP';
   const lineItemChildren = childrenMap[id];
   const childrenLabelId = `cart-line-children-${id}`;
 
@@ -96,10 +100,37 @@ export function CartLineItem({
             </div>
           )}
 
+          {discounts.length > 0 && (
+            <ul className="cart-line__discounts" aria-label="Discounts on this item">
+              {discounts.map((discount) => (
+                <li key={discount.label} className="cart-line__discount">
+                  <Tag aria-hidden="true" size={12} weight="regular" />
+                  <span>
+                    {discount.label} (−
+                    <Money
+                      data={{amount: discount.amount.toFixed(2), currencyCode}}
+                      as="span"
+                    />
+                    )
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <div className="cart-line__bottom">
             <CartLineQuantity line={line} />
             <div className="cart-line__price">
-              <ProductPrice price={line?.cost?.totalAmount} />
+              {original !== null ? (
+                <div className="cart-line__price-discounted">
+                  <s className="cart-line__price-was">
+                    <Money data={{amount: original.toFixed(2), currencyCode}} as="span" />
+                  </s>
+                  <ProductPrice price={line?.cost?.totalAmount} />
+                </div>
+              ) : (
+                <ProductPrice price={line?.cost?.totalAmount} />
+              )}
             </div>
           </div>
         </div>

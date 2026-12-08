@@ -2888,6 +2888,8 @@ html[data-header-state="hidden"] .collection-controls {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;
+  /* Keep prices clear of the scrollbar (macOS draws it over the content) */
+  padding-right: 0.75rem;
 }
 
 .cart-lines {
@@ -3045,6 +3047,45 @@ html[data-header-state="hidden"] .collection-controls {
   min-width: 28px;
   text-align: center;
   letter-spacing: 0.05em;
+}
+
+/* Per-line discounts (mirrors Shopify checkout) */
+.cart-line__discounts {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cart-line__discount {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  line-height: 1.35;
+}
+
+.cart-line__discount svg {
+  flex-shrink: 0;
+}
+
+.cart-line__price-discounted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+}
+
+.cart-line__price-was {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--color-muted);
 }
 
 .cart-line__price {
