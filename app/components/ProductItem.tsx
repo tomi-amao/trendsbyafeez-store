@@ -11,6 +11,7 @@ import {useVariantUrl} from '~/lib/variants';
 import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
 import {activeShipsFrom, shipsFromAttributes} from '~/lib/shipsFrom';
 import {getCollab} from '~/lib/collab';
+import {initialQuickViewOptions} from '~/lib/quickViewOptions';
 import {ShipsFromNotice} from '~/components/ProductForm';
 
 interface QvImage {
@@ -393,13 +394,8 @@ function QuickViewPanel({
 
   useEffect(() => {
     if (!product) return;
-    const initial: Record<string, string> = {};
-    product.options.forEach((opt) => {
-      if (opt.optionValues.length > 0) {
-        initial[opt.name] = opt.optionValues[0].name;
-      }
-    });
-    setSelectedOptions(initial);
+    // Start on the first in-stock variant, so a sold-out first size doesn't show "Sold out"
+    setSelectedOptions(initialQuickViewOptions(product));
   }, [product]);
 
   const selectedVariant =
