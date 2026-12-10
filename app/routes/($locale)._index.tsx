@@ -768,7 +768,8 @@ const NEW_ARRIVALS_QUERY = `#graphql
     collection(handle: $handle) {
       handle
       title
-      products(first: $first, sortKey: CREATED, reverse: true) {
+      # Same order as the collection in Shopify Admin (it's sorted manually)
+      products(first: $first, sortKey: COLLECTION_DEFAULT) {
         nodes {
           ...NewArrivalProduct
         }
