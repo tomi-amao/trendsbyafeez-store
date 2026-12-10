@@ -687,6 +687,12 @@ const FEATURED_COLLECTION_QUERY = `#graphql
 
 const RECOMMENDED_PRODUCTS_QUERY = `#graphql
   fragment RecommendedProduct on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
     id
     title
     handle
@@ -722,6 +728,12 @@ const NEW_ARRIVALS_QUERY = `#graphql
     currencyCode
   }
   fragment NewArrivalProduct on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
     id
     handle
     title

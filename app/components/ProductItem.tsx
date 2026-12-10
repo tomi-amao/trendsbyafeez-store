@@ -10,6 +10,7 @@ import type {
 import {useVariantUrl} from '~/lib/variants';
 import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
 import {activeShipsFrom, shipsFromAttributes} from '~/lib/shipsFrom';
+import {getCollab} from '~/lib/collab';
 import {ShipsFromNotice} from '~/components/ProductForm';
 
 interface QvImage {
@@ -74,6 +75,9 @@ interface QuickViewProduct {
   handle: string;
   /** custom.ships_from metafield (YYYY-MM-DD) */
   shipsFrom?: {value?: string | null} | null;
+  tags?: string[] | null;
+  collabPartner?: {value?: string | null} | null;
+  collabColor?: {value?: string | null} | null;
   availableForSale: boolean;
   vendor?: string | null;
   featuredImage?: QvImage | null;
@@ -112,6 +116,8 @@ type ProductWithExtras = ProductCardProduct & {
   images?: {nodes: QvImage[]} | null;
   tags?: string[];
   options?: Array<{name: string; optionValues: Array<{name: string}>}> | null;
+  collabPartner?: {value?: string | null} | null;
+  collabColor?: {value?: string | null} | null;
 };
 
 /** "£120 GBP" / "£8.50 GBP" — drops .00 on whole amounts, always shows the currency code. */
@@ -192,6 +198,7 @@ export function ProductItem({
   const enquire = isEnquireProduct((product as ProductWithExtras).tags);
   const comingSoon = isComingSoon(product);
   const preorder = isPreorder(product);
+  const collab = getCollab(product as ProductWithExtras);
   const showPreorderBadge = showCollectionPreorderBadge && available && !comingSoon && preorder;
   const inventory = getTotalInventory(product);
   const isLowStock = inventory !== null && inventory > 0 && inventory <= LOW_STOCK_THRESHOLD;
@@ -221,7 +228,10 @@ export function ProductItem({
 
   return (
     <>
-      <div className={`product-card-wrapper${!available ? (comingSoon ? ' product-card-wrapper--coming-soon' : ' product-card-wrapper--sold-out') : ''}`}>
+      <div
+        className={`product-card-wrapper${!available ? (comingSoon ? ' product-card-wrapper--coming-soon' : ' product-card-wrapper--sold-out') : ''}${collab ? ' product-card-wrapper--collab' : ''}`}
+        style={collab ? ({'--collab-color': collab.color} as React.CSSProperties) : undefined}
+      >
         {/* Image area with overlaid controls */}
         <div className="product-card__fig">
           <Link className="product-card" prefetch="intent" to={variantUrl} tabIndex={-1} aria-hidden="true">
@@ -250,6 +260,9 @@ export function ProductItem({
                   loading="lazy"
                   sizes="(min-width: 768px) 25vw, 50vw"
                 />
+              )}
+              {collab && (
+                <span className="product-card__collab-tag">{collab.tag}</span>
               )}
               {(!available || showPreorderBadge) && (
                 <div
@@ -301,6 +314,9 @@ export function ProductItem({
                 : formatCardPrice(product.priceRange.minVariantPrice)}
             </span>
           </span>
+          {collab && (
+            <span className="product-card__collab-line">{collab.line}</span>
+          )}
           {colorLabel && (
             <span className="product-card__meta">{colorLabel}</span>
           )}
@@ -401,6 +417,7 @@ function QuickViewPanel({
     selectedPreorderConfig?.estimatedShipText,
   );
   const shipsFromDate = activeShipsFrom(product?.shipsFrom?.value);
+  const qvCollab = getCollab(product);
   const qvLineAttributes = [
     ...(isPreorder && preorderEstimatedShipText
       ? [{key: 'Estimated ship date', value: preorderEstimatedShipText}]
@@ -504,7 +521,11 @@ function QuickViewPanel({
               </div>
             )}
             <div className="quickview-panel__info">
-              {product.vendor && (
+              {qvCollab ? (
+                <p className="quickview-panel__vendor collab-line" style={{color: qvCollab.color}}>
+                  {qvCollab.line}
+                </p>
+              ) : product.vendor && (
                 <p className="quickview-panel__vendor">{product.vendor}</p>
               )}
               <h2 className="quickview-panel__title">{product.title}</h2>

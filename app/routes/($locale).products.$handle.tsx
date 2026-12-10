@@ -20,6 +20,7 @@ import {
 import {ProductPrice} from '~/components/ProductPrice';
 import {ProductForm} from '~/components/ProductForm';
 import {isDuragProduct} from '~/lib/duragBundle';
+import {getCollab} from '~/lib/collab';
 import {ProductItem} from '~/components/ProductItem';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {PRICE_ON_REQUEST, isEnquireProduct, showPriceOnRequest} from '~/lib/enquire';
@@ -482,6 +483,7 @@ export default function Product() {
   });
 
   const {title, descriptionHtml} = product;
+  const collab = getCollab(product);
   const preorderConfig = getVariantPreorderConfig(selectedVariant as any, stoqSellingPlans);
 
   // Collect all images for gallery
@@ -582,6 +584,11 @@ export default function Product() {
 
         {/* Product Info Sidebar */}
         <div className="product-info">
+          {collab && (
+            <p className="product-info__collab collab-line" style={{color: collab.color}}>
+              {collab.line}
+            </p>
+          )}
           <h1 className="product-info__title">{title}</h1>
           <div className="product-info__price">
             {showPriceOnRequest(isEnquireProduct(product.tags), selectedVariant?.price) ? (
@@ -871,6 +878,12 @@ const PRODUCT_VARIANT_FRAGMENT = `#graphql
 
 const PRODUCT_FRAGMENT = `#graphql
   fragment Product on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
     id
     title
     vendor
@@ -951,6 +964,12 @@ const PRODUCT_QUERY = `#graphql
 
 const RECOMMENDED_PRODUCTS_QUERY = `#graphql
   fragment RecommendedProduct on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
     id
     title
     handle

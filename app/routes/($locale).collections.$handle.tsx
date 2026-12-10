@@ -426,6 +426,12 @@ const PRODUCT_ITEM_FRAGMENT = `#graphql
     currencyCode
   }
   fragment ProductItem on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
     id
     handle
     title
