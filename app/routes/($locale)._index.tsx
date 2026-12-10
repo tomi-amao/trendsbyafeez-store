@@ -687,6 +687,15 @@ const FEATURED_COLLECTION_QUERY = `#graphql
 
 const RECOMMENDED_PRODUCTS_QUERY = `#graphql
   fragment RecommendedProduct on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
+      value
+    }
     id
     title
     handle
@@ -722,6 +731,15 @@ const NEW_ARRIVALS_QUERY = `#graphql
     currencyCode
   }
   fragment NewArrivalProduct on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
+      value
+    }
     id
     handle
     title
@@ -768,7 +786,8 @@ const NEW_ARRIVALS_QUERY = `#graphql
     collection(handle: $handle) {
       handle
       title
-      products(first: $first, sortKey: CREATED, reverse: true) {
+      # Same order as the collection in Shopify Admin (it's sorted manually)
+      products(first: $first, sortKey: COLLECTION_DEFAULT) {
         nodes {
           ...NewArrivalProduct
         }

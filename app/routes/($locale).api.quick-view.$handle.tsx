@@ -293,6 +293,16 @@ const QUICK_VIEW_QUERY = `#graphql
       id
       title
       handle
+      tags
+      collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+        value
+      }
+      collabColor: metafield(namespace: "custom", key: "collab_color") {
+        value
+      }
+      collabTag: metafield(namespace: "custom", key: "collab_tag") {
+        value
+      }
       shipsFrom: metafield(namespace: "custom", key: "ships_from") {
         value
       }

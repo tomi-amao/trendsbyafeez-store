@@ -80,8 +80,9 @@ test('CART opens the cart drawer', async ({page, pageErrors}) => {
 
 test('the + on a product card opens quick view on screen', async ({page, pageErrors}) => {
   await gotoAndSettle(page, '/collections/all');
-  const plus = page.locator('.product-card__mobile-add').first();
-  test.skip(!(await plus.count()), 'No product cards');
+  // Sold-out and coming-soon cards hide their + on purpose, so use the first visible one
+  const plus = page.locator('.product-card__mobile-add:visible').first();
+  test.skip(!(await plus.count()), 'No product cards with a quick-view button');
   await plus.scrollIntoViewIfNeeded();
   await plus.tap();
   const panel = page.locator('.quickview-panel');

@@ -181,6 +181,15 @@ export default function AllProducts() {
 
 const COLLECTION_ITEM_FRAGMENT = `#graphql
   fragment CollectionItem on Product {
+    collabPartner: metafield(namespace: "custom", key: "collab_partner") {
+      value
+    }
+    collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
+      value
+    }
     id
     handle
     title
