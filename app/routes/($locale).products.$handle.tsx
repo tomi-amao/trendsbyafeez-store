@@ -884,6 +884,9 @@ const PRODUCT_FRAGMENT = `#graphql
     collabColor: metafield(namespace: "custom", key: "collab_color") {
       value
     }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
+      value
+    }
     id
     title
     vendor
@@ -968,6 +971,9 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
       value
     }
     collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
       value
     }
     id

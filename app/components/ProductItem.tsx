@@ -79,6 +79,7 @@ interface QuickViewProduct {
   tags?: string[] | null;
   collabPartner?: {value?: string | null} | null;
   collabColor?: {value?: string | null} | null;
+  collabTag?: {value?: string | null} | null;
   availableForSale: boolean;
   vendor?: string | null;
   featuredImage?: QvImage | null;
@@ -119,6 +120,7 @@ type ProductWithExtras = ProductCardProduct & {
   options?: Array<{name: string; optionValues: Array<{name: string}>}> | null;
   collabPartner?: {value?: string | null} | null;
   collabColor?: {value?: string | null} | null;
+  collabTag?: {value?: string | null} | null;
 };
 
 /** "£120 GBP" / "£8.50 GBP" — drops .00 on whole amounts, always shows the currency code. */

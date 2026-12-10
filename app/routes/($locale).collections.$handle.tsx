@@ -432,6 +432,9 @@ const PRODUCT_ITEM_FRAGMENT = `#graphql
     collabColor: metafield(namespace: "custom", key: "collab_color") {
       value
     }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
+      value
+    }
     id
     handle
     title

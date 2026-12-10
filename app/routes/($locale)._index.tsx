@@ -693,6 +693,9 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
     collabColor: metafield(namespace: "custom", key: "collab_color") {
       value
     }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
+      value
+    }
     id
     title
     handle
@@ -732,6 +735,9 @@ const NEW_ARRIVALS_QUERY = `#graphql
       value
     }
     collabColor: metafield(namespace: "custom", key: "collab_color") {
+      value
+    }
+    collabTag: metafield(namespace: "custom", key: "collab_tag") {
       value
     }
     id

@@ -300,6 +300,9 @@ const QUICK_VIEW_QUERY = `#graphql
       collabColor: metafield(namespace: "custom", key: "collab_color") {
         value
       }
+      collabTag: metafield(namespace: "custom", key: "collab_tag") {
+        value
+      }
       shipsFrom: metafield(namespace: "custom", key: "ships_from") {
         value
       }
