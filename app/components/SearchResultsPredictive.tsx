@@ -1,3 +1,4 @@
+import {getProductMedia, getStill} from '~/lib/media';
 import {Link, useFetcher, type Fetcher} from 'react-router';
 import {Image, Money} from '@shopify/hydrogen';
 import React, {useRef, useEffect} from 'react';
@@ -214,7 +215,8 @@ function SearchResultsPredictiveProducts({
           });
 
           const price = product?.selectedOrFirstAvailableVariant?.price;
-          const image = product?.selectedOrFirstAvailableVariant?.image;
+          const image = product?.selectedOrFirstAvailableVariant?.image ??
+            getStill(getProductMedia(product)[0]);
           return (
             <li className="predictive-search-result-item" key={product.id}>
               <Link to={productUrl} onClick={closeSearch}>

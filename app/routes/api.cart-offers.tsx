@@ -1,3 +1,8 @@
+import {
+  PRODUCT_MEDIA_FRAGMENT,
+  getProductMedia,
+  getStill,
+} from '~/lib/media';
 import {data, type LoaderFunctionArgs} from 'react-router';
 import type {MoneyV2} from '@shopify/hydrogen/storefront-api-types';
 import {CAP_CLIP_HANDLE, CAP_TAG} from '~/lib/completeTheSet';
@@ -36,6 +41,7 @@ type RawProduct = {
   tags: string[];
   shipsFrom?: {value?: string | null} | null;
   featuredImage?: OfferProduct['image'];
+  media?: {nodes: unknown[]} | null;
   variants: {nodes: OfferVariant[]};
 } | null;
 
@@ -49,7 +55,7 @@ function toOffer(product: RawProduct | undefined): OfferProduct | null {
     handle: product.handle,
     tags: product.tags,
     shipsFrom: product.shipsFrom?.value ?? null,
-    image: product.featuredImage ?? null,
+    image: product.featuredImage ?? getStill(getProductMedia(product)[0]),
     variants,
   };
 }
@@ -102,6 +108,11 @@ const CART_OFFERS_QUERY = `#graphql
     shipsFrom: metafield(namespace: "custom", key: "ships_from") {
       value
     }
+    media(first: 1) {
+      nodes {
+        ...ProductMedia
+      }
+    }
     featuredImage {
       id
       url
@@ -125,6 +136,7 @@ const CART_OFFERS_QUERY = `#graphql
       }
     }
   }
+  ${PRODUCT_MEDIA_FRAGMENT}
   query CartOffers(
     $clip: String!
     $pant: String!
