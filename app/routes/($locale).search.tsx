@@ -1,3 +1,4 @@
+import {PRODUCT_MEDIA_FRAGMENT} from '~/lib/media';
 import {useEffect, useRef} from 'react';
 import {useLoaderData, useNavigation, useSubmit} from 'react-router';
 import type {Route} from './+types/search';
@@ -152,6 +153,11 @@ const SEARCH_PRODUCT_FRAGMENT = `#graphql
     title
     trackingParameters
     vendor
+    media(first: 1) {
+      nodes {
+        ...ProductMedia
+      }
+    }
     selectedOrFirstAvailableVariant(
       selectedOptions: []
       ignoreUnknownOptions: true
@@ -267,6 +273,7 @@ export const SEARCH_QUERY = `#graphql
     }
   }
   ${SEARCH_PRODUCT_FRAGMENT}
+  ${PRODUCT_MEDIA_FRAGMENT}
   ${SEARCH_PAGE_FRAGMENT}
   ${SEARCH_ARTICLE_FRAGMENT}
   ${PAGE_INFO_FRAGMENT}
@@ -381,6 +388,11 @@ const PREDICTIVE_SEARCH_PRODUCT_FRAGMENT = `#graphql
     handle
     tags
     trackingParameters
+    media(first: 1) {
+      nodes {
+        ...ProductMedia
+      }
+    }
     selectedOrFirstAvailableVariant(
       selectedOptions: []
       ignoreUnknownOptions: true
@@ -447,6 +459,7 @@ const PREDICTIVE_SEARCH_QUERY = `#graphql
   ${PREDICTIVE_SEARCH_COLLECTION_FRAGMENT}
   ${PREDICTIVE_SEARCH_PAGE_FRAGMENT}
   ${PREDICTIVE_SEARCH_PRODUCT_FRAGMENT}
+  ${PRODUCT_MEDIA_FRAGMENT}
   ${PREDICTIVE_SEARCH_QUERY_FRAGMENT}
 ` as const;
 

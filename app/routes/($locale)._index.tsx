@@ -1,3 +1,4 @@
+import {PRODUCT_MEDIA_FRAGMENT} from '~/lib/media';
 import {Await, useLoaderData, Link} from 'react-router';
 import type {Route} from './+types/_index';
 import {Suspense, useEffect, useRef, useState} from 'react';
@@ -707,7 +708,12 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
         currencyCode
       }
     }
-    featuredImage {
+    media(first: 2) {
+      nodes {
+        ...ProductMedia
+      }
+}
+featuredImage {
       id
       url
       altText
@@ -715,6 +721,7 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
       height
     }
   }
+  ${PRODUCT_MEDIA_FRAGMENT}
   query RecommendedProducts ($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
     products(first: 8, sortKey: UPDATED_AT, reverse: true) {
@@ -759,13 +766,9 @@ const NEW_ARRIVALS_QUERY = `#graphql
       width
       height
     }
-    images(first: 2) {
+    media(first: 2) {
       nodes {
-        id
-        altText
-        url
-        width
-        height
+        ...ProductMedia
       }
     }
     priceRange {
@@ -777,6 +780,7 @@ const NEW_ARRIVALS_QUERY = `#graphql
       }
     }
   }
+  ${PRODUCT_MEDIA_FRAGMENT}
   query NewArrivals(
     $handle: String!
     $first: Int!

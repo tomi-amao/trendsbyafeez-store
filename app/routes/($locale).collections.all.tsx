@@ -1,3 +1,4 @@
+import {PRODUCT_MEDIA_FRAGMENT} from '~/lib/media';
 import type {Route} from './+types/collections.all';
 import {useLoaderData, useSearchParams, useNavigate, Link} from 'react-router';
 import {getPaginationVariables} from '@shopify/hydrogen';
@@ -209,13 +210,9 @@ const COLLECTION_ITEM_FRAGMENT = `#graphql
       width
       height
     }
-    images(first: 2) {
+    media(first: 2) {
       nodes {
-        id
-        altText
-        url
-        width
-        height
+        ...ProductMedia
       }
     }
     priceRange {
@@ -264,4 +261,5 @@ const CATALOG_QUERY = `#graphql
     }
   }
   ${COLLECTION_ITEM_FRAGMENT}
+  ${PRODUCT_MEDIA_FRAGMENT}
 ` as const;

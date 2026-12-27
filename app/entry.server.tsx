@@ -36,6 +36,22 @@ export default async function handleRequest(
       'https://cdn.jsdelivr.net',
     ],
     workerSrc: ["'self'", 'blob:'],
+    // Shopify serves product videos from the store's primary domain, not the
+    // CDN. It's listed by name because PUBLIC_CHECKOUT_DOMAIN isn't always set.
+    mediaSrc: [
+      "'self'",
+      'https://cdn.shopify.com',
+      'https://checkout.trendsbyafeez.com',
+      ...[context.env.PUBLIC_CHECKOUT_DOMAIN, context.env.PUBLIC_STORE_DOMAIN]
+        .filter(Boolean)
+        .map((domain) => `https://${domain}`),
+    ],
+    frameSrc: [
+      "'self'",
+      'https://www.youtube.com',
+      'https://www.youtube-nocookie.com',
+      'https://player.vimeo.com',
+    ],
     styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.shopify.com', 'https://fonts.googleapis.com'],
     fontSrc: ["'self'", 'https://cdn.shopify.com', 'https://fonts.gstatic.com'],
   });

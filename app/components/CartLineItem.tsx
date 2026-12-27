@@ -1,3 +1,4 @@
+import {getProductMedia, getStill} from '~/lib/media';
 import type {CartLineUpdateInput} from '@shopify/hydrogen/storefront-api-types';
 import type {CartLayout, LineItemChildrenMap} from '~/components/CartMain';
 import {CartForm, Image, Money, type OptimisticCartLine} from '@shopify/hydrogen';
@@ -24,7 +25,9 @@ export function CartLineItem({
   childrenMap: LineItemChildrenMap;
 }) {
   const {id, merchandise} = line;
-  const {product, title, image, selectedOptions} = merchandise;
+  const {product, title, selectedOptions} = merchandise;
+  // Variants of a video-only product have no image: use the video's poster
+  const image = merchandise.image ?? getStill(getProductMedia(product)[0]);
   const lineAttributes = (line.attributes ?? []).filter(
     (attribute) =>
       attribute?.key &&

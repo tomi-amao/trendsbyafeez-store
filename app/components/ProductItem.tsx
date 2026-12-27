@@ -1,5 +1,7 @@
+import {getProductMedia, type MediaSource} from '~/lib/media';
+import {ProductMedia} from '~/components/ProductMedia';
 import {Link, useFetcher} from 'react-router';
-import {Image, Money, CartForm, type OptimisticCartLineInput} from '@shopify/hydrogen';
+import {Money, CartForm, type OptimisticCartLineInput} from '@shopify/hydrogen';
 import {useState, useEffect, useCallback, useRef} from 'react';
 import {createPortal} from 'react-dom';
 import type {
@@ -83,7 +85,7 @@ interface QuickViewProduct {
   availableForSale: boolean;
   vendor?: string | null;
   featuredImage?: QvImage | null;
-  images: {nodes: QvImage[]};
+  media?: {nodes: unknown[]} | null;
   priceRange: {
     minVariantPrice: {amount: string; currencyCode: string};
   };
@@ -162,12 +164,6 @@ function getTotalInventory(product: ProductCardProduct): number | null {
   return typeof p.totalInventory === 'number' ? p.totalInventory : null;
 }
 
-function getSecondImage(product: ProductCardProduct): QvImage | null {
-  const p = product as ProductWithExtras;
-  const nodes = p.images?.nodes;
-  return nodes && nodes.length > 1 ? nodes[1] : null;
-}
-
 function isComingSoon(product: ProductCardProduct): boolean {
   const p = product as ProductWithExtras;
   return p.tags?.some((t) => t.toUpperCase() === 'COMING_SOON') ?? false;
@@ -194,7 +190,7 @@ export function ProductItem({
 }) {
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const variantUrl = useVariantUrl(product.handle);
-  const image = product.featuredImage;
+  const [primaryMedia, secondMedia] = getProductMedia(product as MediaSource);
   // Enquire-only products are never shown as sold out — they aren't bought online
   const available =
     getAvailability(product) || isEnquireProduct((product as ProductWithExtras).tags);
@@ -205,7 +201,6 @@ export function ProductItem({
   const showPreorderBadge = showCollectionPreorderBadge && available && !comingSoon && preorder;
   const inventory = getTotalInventory(product);
   const isLowStock = inventory !== null && inventory > 0 && inventory <= LOW_STOCK_THRESHOLD;
-  const secondImage = getSecondImage(product);
   const colorLabel = getColorLabel(product);
 
   const openQuickView = useCallback((e: React.MouseEvent) => {
@@ -238,30 +233,35 @@ export function ProductItem({
         {/* Image area with overlaid controls */}
         <div className="product-card__fig">
           <Link className="product-card" prefetch="intent" to={variantUrl} tabIndex={-1} aria-hidden="true">
-            <div className={`product-card__image${secondImage ? ' product-card__image--has-hover' : ''}`}>
-              {!image && (
+            <div className={`product-card__image${secondMedia ? ' product-card__image--has-hover' : ''}`}>
+              {!primaryMedia && (
                 <span className="product-card__no-image" aria-hidden="true">
                   Image coming soon
                 </span>
               )}
-              {image && (
-                <Image
+              {primaryMedia && (
+                <ProductMedia
                   className="product-card__image-primary"
-                  alt={image.altText || product.title}
+                  media={primaryMedia}
+                  alt={product.title}
                   aspectRatio="3/4"
-                  data={image}
                   loading={loading}
                   sizes="(min-width: 768px) 25vw, 50vw"
+                  videoHeight={720}
+                  allowControls={false}
+                  // An embedded player can't sit inside the card's link
+                  stillOnly={primaryMedia.kind === 'embed'}
                 />
               )}
-              {secondImage && (
-                <Image
+              {secondMedia && (
+                <ProductMedia
                   className="product-card__image-hover"
-                  alt={secondImage.altText || product.title}
+                  media={secondMedia}
+                  alt={product.title}
                   aspectRatio="3/4"
-                  data={secondImage}
                   loading="lazy"
                   sizes="(min-width: 768px) 25vw, 50vw"
+                  stillOnly
                 />
               )}
               {collab && (
@@ -426,15 +426,9 @@ function QuickViewPanel({
 
   const isVariantAvailable = selectedVariant?.availableForSale ?? false;
 
-  // Build gallery: prefer images array, fall back to featuredImage
-  const qvImages: QvImage[] =
-    product?.images?.nodes?.length
-      ? product.images.nodes
-      : product?.featuredImage
-        ? [product.featuredImage]
-        : [];
-  const clampedIdx = Math.min(activeImgIdx, Math.max(0, qvImages.length - 1));
-  const qvActiveImg = qvImages[clampedIdx];
+  const qvMedia = getProductMedia(product);
+  const clampedIdx = Math.min(activeImgIdx, Math.max(0, qvMedia.length - 1));
+  const qvActive = qvMedia[clampedIdx];
 
   return (
     <>
@@ -457,7 +451,7 @@ function QuickViewPanel({
           </div>
         ) : product ? (
           <div className="quickview-panel__inner">
-            {qvImages.length > 0 && (
+            {qvMedia.length > 0 && (
               <div
                 className="quickview-panel__image"
                 onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
@@ -466,25 +460,27 @@ function QuickViewPanel({
                   const dx = e.changedTouches[0].clientX - touchStartX.current;
                   touchStartX.current = null;
                   if (Math.abs(dx) < 30) return;
-                  if (dx < 0) setActiveImgIdx((n) => (n + 1) % qvImages.length);
-                  else setActiveImgIdx((n) => (n - 1 + qvImages.length) % qvImages.length);
+                  if (dx < 0) setActiveImgIdx((n) => (n + 1) % qvMedia.length);
+                  else setActiveImgIdx((n) => (n - 1 + qvMedia.length) % qvMedia.length);
                 }}
               >
-                {qvActiveImg && (
-                  <Image
-                    alt={qvActiveImg.altText || product.title}
-                    data={qvActiveImg}
+                {qvActive && (
+                  <ProductMedia
+                    key={qvActive.id}
+                    media={qvActive}
+                    alt={product.title}
                     sizes="(min-width: 768px) 400px, 100vw"
                     loading="eager"
+                    videoHeight={720}
                   />
                 )}
-                {qvImages.length > 1 && (
+                {qvMedia.length > 1 && (
                   <>
                     <button
                       className="quickview-panel__img-prev"
                       onClick={() =>
                         setActiveImgIdx(
-                          (n) => (n - 1 + qvImages.length) % qvImages.length,
+                          (n) => (n - 1 + qvMedia.length) % qvMedia.length,
                         )
                       }
                       aria-label="Previous image"
@@ -496,7 +492,7 @@ function QuickViewPanel({
                     <button
                       className="quickview-panel__img-next"
                       onClick={() =>
-                        setActiveImgIdx((n) => (n + 1) % qvImages.length)
+                        setActiveImgIdx((n) => (n + 1) % qvMedia.length)
                       }
                       aria-label="Next image"
                     >
@@ -505,7 +501,7 @@ function QuickViewPanel({
                       </svg>
                     </button>
                     <div className="quickview-panel__img-dots" aria-hidden="true">
-                      {qvImages.map((_, i) => (
+                      {qvMedia.map((_, i) => (
                         <button
                           key={i}
                           className={`quickview-panel__img-dot${i === clampedIdx ? ' quickview-panel__img-dot--active' : ''}`}
