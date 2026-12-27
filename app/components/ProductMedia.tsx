@@ -9,8 +9,9 @@ import {
 
 /**
  * Muted, looping video that behaves like a moving product photo. It only
- * downloads and plays while on screen, and shows controls instead of
- * autoplaying for people who have asked for reduced motion.
+ * downloads and plays while on screen. For people who have asked for reduced
+ * motion it doesn't autoplay: it shows controls, or just the poster where
+ * `allowControls` is off.
  */
 function ProductVideo({
   sources,
@@ -18,12 +19,14 @@ function ProductVideo({
   label,
   className,
   height,
+  allowControls,
 }: {
   sources: VideoSource[];
   poster: MediaStill | null;
   label: string;
   className?: string;
   height: number;
+  allowControls: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -61,7 +64,7 @@ function ProductVideo({
       src={source.url}
       poster={posterUrl}
       aria-label={label}
-      controls={reducedMotion}
+      controls={allowControls && reducedMotion}
       muted
       loop
       playsInline
@@ -79,6 +82,7 @@ export function ProductMedia({
   aspectRatio,
   videoHeight = 1080,
   stillOnly = false,
+  allowControls = true,
 }: {
   media: ProductMediaItem;
   /** Used when the media has no alt text of its own. */
@@ -90,6 +94,8 @@ export function ProductMedia({
   videoHeight?: number;
   /** Show the image or poster only — for thumbnails and hover swaps. */
   stillOnly?: boolean;
+  /** Turn off inside a link, where a press on the controls would follow it. */
+  allowControls?: boolean;
 }) {
   if (!stillOnly && media.kind === 'video') {
     return (
@@ -99,6 +105,7 @@ export function ProductMedia({
         label={media.alt || alt}
         className={className}
         height={videoHeight}
+        allowControls={allowControls}
       />
     );
   }

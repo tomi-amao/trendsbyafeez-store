@@ -248,6 +248,7 @@ export function ProductItem({
                   loading={loading}
                   sizes="(min-width: 768px) 25vw, 50vw"
                   videoHeight={720}
+                  allowControls={false}
                   // An embedded player can't sit inside the card's link
                   stillOnly={primaryMedia.kind === 'embed'}
                 />
