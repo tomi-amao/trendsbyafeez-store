@@ -1,3 +1,5 @@
+import {PRODUCT_MEDIA_FRAGMENT, getProductMedia} from '~/lib/media';
+import {ProductMedia} from '~/components/ProductMedia';
 import {redirect, useLoaderData, Await, Link} from 'react-router';
 import type {Route} from './+types/products.$handle';
 import {Suspense, useState, useRef, useCallback, useEffect} from 'react';
@@ -486,8 +488,11 @@ export default function Product() {
   const collab = getCollab(product);
   const preorderConfig = getVariantPreorderConfig(selectedVariant as any, stoqSellingPlans);
 
-  // Collect all images for gallery
-  const images = product.images?.nodes || [];
+  // Everything in the gallery, in admin order; the variant image if there's nothing
+  const media = getProductMedia(product);
+  const gallery = media.length
+    ? media
+    : getProductMedia({featuredImage: selectedVariant?.image});
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const snapRef = useRef<HTMLDivElement>(null);
   const thumbsRef = useRef<HTMLDivElement>(null);
@@ -529,11 +534,11 @@ export default function Product() {
             ref={snapRef}
             onScroll={handleSnapScroll}
           >
-            {(images.length > 0 ? images : selectedVariant?.image ? [selectedVariant.image] : []).map((img: any, idx: number) => (
-              <div key={img.id || idx} className="product-gallery__mobile-snap-item">
-                <Image
-                  alt={img.altText || `${title} ${idx + 1}`}
-                  data={img}
+            {gallery.map((item, idx) => (
+              <div key={item.id} className="product-gallery__mobile-snap-item">
+                <ProductMedia
+                  media={item}
+                  alt={`${title} ${idx + 1}`}
                   sizes="100vw"
                   loading={idx === 0 ? 'eager' : 'lazy'}
                 />
@@ -542,22 +547,26 @@ export default function Product() {
           </div>
 
           {/* Mobile: thumbnail strip — synced with snap gallery */}
-          {images.length > 1 && (
+          {gallery.length > 1 && (
             <div className="product-gallery__thumbs" ref={thumbsRef}>
-              {images.map((img: any, idx: number) => (
+              {gallery.map((item, idx) => (
                 <button
-                  key={img.id || idx}
+                  key={item.id}
                   onClick={() => scrollToImage(idx)}
                   className={`product-gallery__thumb${
                     idx === selectedImageIndex ? ' product-gallery__thumb--active' : ''
                   }`}
-                  aria-label={`View image ${idx + 1}`}
+                  aria-label={`View ${item.kind === 'image' ? 'image' : 'video'} ${idx + 1}`}
                 >
-                  <Image
-                    alt={img.altText || `${title} ${idx + 1}`}
-                    data={img}
+                  <ProductMedia
+                    media={item}
+                    alt={`${title} ${idx + 1}`}
                     sizes="80px"
+                    stillOnly
                   />
+                  {item.kind !== 'image' && (
+                    <span className="product-gallery__thumb-play" aria-hidden="true" />
+                  )}
                 </button>
               ))}
             </div>
@@ -565,15 +574,15 @@ export default function Product() {
 
           {/* Desktop: scrollable image column — always rendered, falls back to variant image */}
           <div className="product-gallery__scroll">
-            {(images.length > 0 ? images : selectedVariant?.image ? [selectedVariant.image] : []).map((img: any, idx: number) => (
+            {gallery.map((item, idx) => (
               <div
-                key={img.id}
+                key={item.id}
                 className="product-gallery__scroll-item"
                 onClick={() => setSelectedImageIndex(idx)}
               >
-                <Image
-                  alt={img.altText || `${title} ${idx + 1}`}
-                  data={img}
+                <ProductMedia
+                  media={item}
+                  alt={`${title} ${idx + 1}`}
                   sizes="(min-width: 768px) 55vw, 100vw"
                   loading={idx < 2 ? 'eager' : 'lazy'}
                 />
@@ -900,13 +909,9 @@ const PRODUCT_FRAGMENT = `#graphql
     encodedVariantExistence
     encodedVariantAvailability
     totalInventory
-    images(first: 20) {
+    media(first: 20) {
       nodes {
-        id
-        url
-        altText
-        width
-        height
+        ...ProductMedia
       }
     }
     options {
@@ -937,6 +942,7 @@ const PRODUCT_FRAGMENT = `#graphql
       title
     }
   }
+  ${PRODUCT_MEDIA_FRAGMENT}
   ${PRODUCT_VARIANT_FRAGMENT}
 ` as const;
 
@@ -987,7 +993,12 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
         currencyCode
       }
     }
-    featuredImage {
+    media(first: 2) {
+      nodes {
+        ...ProductMedia
+      }
+}
+featuredImage {
       id
       url
       altText
@@ -995,6 +1006,7 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
       height
     }
   }
+  ${PRODUCT_MEDIA_FRAGMENT}
   query RecommendedProducts($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
     products(first: 8, sortKey: UPDATED_AT, reverse: true) {

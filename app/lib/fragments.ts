@@ -1,3 +1,5 @@
+import {PRODUCT_MEDIA_FRAGMENT} from '~/lib/media';
+
 // NOTE: https://shopify.dev/docs/api/storefront/latest/queries/cart
 export const CART_QUERY_FRAGMENT = `#graphql
   fragment Money on MoneyV2 {
@@ -65,6 +67,11 @@ export const CART_QUERY_FRAGMENT = `#graphql
           id
           vendor
           tags
+          media(first: 1) {
+            nodes {
+              ...ProductMedia
+            }
+          }
           shipsFrom: metafield(namespace: "custom", key: "ships_from") {
             value
           }
@@ -140,6 +147,11 @@ export const CART_QUERY_FRAGMENT = `#graphql
           title
           id
           vendor
+          media(first: 1) {
+            nodes {
+              ...ProductMedia
+            }
+          }
         }
         selectedOptions {
           name
@@ -207,6 +219,7 @@ export const CART_QUERY_FRAGMENT = `#graphql
       applicable
     }
   }
+  ${PRODUCT_MEDIA_FRAGMENT}
 ` as const;
 
 const MENU_FRAGMENT = `#graphql

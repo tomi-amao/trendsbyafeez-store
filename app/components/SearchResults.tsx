@@ -1,3 +1,4 @@
+import {getProductMedia, getStill} from '~/lib/media';
 import {Link} from 'react-router';
 import {Image, Money, Pagination} from '@shopify/hydrogen';
 import {urlWithTrackingParams, type RegularSearchReturn} from '~/lib/search';
@@ -125,7 +126,8 @@ function SearchResultsProducts({
                 });
 
                 const price = product?.selectedOrFirstAvailableVariant?.price;
-                const image = product?.selectedOrFirstAvailableVariant?.image;
+                const image = product?.selectedOrFirstAvailableVariant?.image ??
+                  getStill(getProductMedia(product)[0]);
 
                 return (
                   <Link
