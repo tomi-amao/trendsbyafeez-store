@@ -14,6 +14,7 @@
   --color-muted: #737373;
   --color-border: #e5e5e5;
   --color-surface: #f5f5f5;
+  --color-product-bg: #f1f3f2; /* matches the product photo backdrop */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   /* Helvetica-style grotesk for everything; heavy display face only for the hero wordmark + SHOP */
   --font-body: 'Neue Haas Grotesk Text', 'Neue Haas Grotesk Text Pro', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -981,7 +982,7 @@ button.reset {
 /* Larger, near-square tiles with the product centred on light grey */
 .new-arrivals .product-card__image {
   aspect-ratio: 1 / 1.05;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 .new-arrivals .product-card__image img,
@@ -1332,7 +1333,7 @@ button.reset {
 .product-card__image {
   aspect-ratio: 3 / 4;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
   position: relative;
 }
 
@@ -1488,7 +1489,7 @@ button.reset {
 }
 
 .product-card--skeleton .product-card__image {
-  background: var(--color-surface);
+  background: var(--color-product-bg);
   animation: pulse 1.5s ease-in-out infinite;
 }
 
@@ -1785,7 +1786,7 @@ html[data-header-state="hidden"] .collection-controls {
 .product-gallery__main {
   aspect-ratio: 3 / 4;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 @media (min-width: 768px) {
@@ -1816,7 +1817,7 @@ html[data-header-state="hidden"] .collection-controls {
 .product-gallery__scroll-item {
   cursor: pointer;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 .product-gallery__scroll-item img,
@@ -1854,7 +1855,7 @@ html[data-header-state="hidden"] .collection-controls {
   scroll-snap-align: start;
   aspect-ratio: 3 / 4;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 .product-gallery__mobile-snap-item img,
@@ -1901,7 +1902,7 @@ html[data-header-state="hidden"] .collection-controls {
   width: 72px;
   height: 96px;
   border: none;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
   cursor: pointer;
   overflow: hidden;
   opacity: 0.5;
@@ -2987,7 +2988,7 @@ html[data-header-state="hidden"] .collection-controls {
   display: block;
   width: 90px;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 .cart-line__image img {
@@ -3726,7 +3727,7 @@ html[data-header-state="hidden"] .collection-controls {
 .search-product-card__image {
   aspect-ratio: 3 / 4;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 .search-product-card__image img {
@@ -3743,7 +3744,7 @@ html[data-header-state="hidden"] .collection-controls {
 .search-product-card__image-placeholder {
   width: 100%;
   height: 100%;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
 }
 
 .search-product-card__info {
@@ -4365,7 +4366,7 @@ html[data-header-state="hidden"] .collection-controls {
 
 .quickview-panel__image {
   flex-shrink: 0;
-  background: var(--color-surface);
+  background: var(--color-product-bg);
   position: relative;
 }
 
